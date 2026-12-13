@@ -1,122 +1,405 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
 
-function App() {
-  const [count, setCount] = useState(0)
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+} from "react-router-dom";
+
+import { Activity, CalendarDays } from "lucide-react";
+
+import api from "./services/api";
+import { useAuth } from "./context/AuthContext";
+
+import StudentDashboard from "./pages/StudentDashboard";
+import FacultyDashboard from "./pages/FacultyDashboard";
+import Unauthorized from "./pages/Unauthorized";
+import NotFound from "./pages/NotFound";
+import StudentAttendance from "./pages/StudentAttendance";
+import StudentAcademics from "./pages/StudentAcademics";
+import StudentAnnouncements from "./pages/StudentAnnouncements";
+import StudentProfile from "./pages/StudentProfile";
+import FacultyProfile from "./pages/FacultyProfile";
+import MarksManagement from "./pages/MarksManagement";
+
+
+import Sidebar from "./components/Sidebar";
+import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Faculty from "./pages/Faculty";
+
+import StudentRisk from "./pages/StudentRisk"; 
+import Dashboard from "./pages/Dashboard";
+import Students from "./pages/Students";
+import Attendance from "./pages/Attendance";
+import Academics from "./pages/Academics";
+import Analytics from "./pages/Analytics";
+import RiskPrediction from "./pages/RiskPrediction";
+import Announcements from "./pages/Announcements";
+import Settings from "./pages/Settings";
+import Login from "./pages/Login";
+
+
+// Dashboard Layout
+function DashboardLayout() {
+  return (
+    <div className="flex min-h-screen bg-[#F8F7FC]">
+
+      <Sidebar />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+
+        <Navbar />
+
+        <main className="p-6 lg:p-8">
+          <Outlet />
+        </main>
+
+      </div>
+
+    </div>
+  );
+}
+
+
+// University Overview
+function Overview() {
+
+  const [status, setStatus] = useState("Connecting...");
+
+  useEffect(() => {
+    api.get("/api/health")
+      .then((response) => {
+        setStatus(response.data.status || "Unknown");
+      })
+      .catch(() => {
+        setStatus("Disconnected");
+      });
+  }, []);
+
+  const currentDate = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+      <div className="flex flex-wrap items-center
+                      justify-between gap-4">
+
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+
+          <h1 className="text-3xl font-bold text-[#242238]">
+            University Overview
+          </h1>
+
+          <p className="mt-2 text-sm text-[#8B879D]">
+            Monitor, analyze and improve academic performance.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
+          <div className="flex items-center gap-2
+                          mt-4 text-sm text-[#77738B]">
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+            <CalendarDays
+              size={17}
+              className="text-[#7C5CC4]"
+            />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+            {currentDate}
+
+          </div>
+
+        </div>
+
+        {/* Backend Status */}
+        <div className="flex items-center gap-2
+                        bg-white border border-[#EEEAF5]
+                        rounded-xl px-4 py-3">
+
+          <Activity
+            size={17}
+            className="text-[#7C5CC4]"
+          />
+
+          <span className="text-sm text-[#77738B]">
+            System Status:
+          </span>
+
+          <span
+            className={`w-2 h-2 rounded-full ${
+              status === "healthy"
+                ? "bg-green-500"
+                : status === "Disconnected"
+                ? "bg-red-500"
+                : "bg-yellow-500"
+            }`}
+          />
+
+          <span className="text-sm font-medium">
+            {status === "healthy" ? "Online" : status}
+          </span>
+
+        </div>
+
+      </div>
+
+      <Dashboard />
     </>
-  )
+  );
 }
 
-export default App
+function RoleRedirect() {
+  const { role } = useAuth();
+
+  if (role === "admin") {
+    return <Navigate to="/admin" replace />;
+  }
+
+  if (role === "faculty") {
+    return <Navigate to="/faculty" replace />;
+  }
+
+  if (role === "student") {
+    return <Navigate to="/student" replace />;
+  }
+
+  return <Navigate to="/unauthorized" replace />;
+}
+
+
+
+// Main Application
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+
+        {/* Public Routes */}
+
+        <Route path="/login" element={<Login />} />
+
+        <Route
+          path="/unauthorized"
+          element={<Unauthorized />}
+        />
+
+        {/* Protected Dashboard Layout */}
+
+        <Route
+  path="/marks-management"
+  element={
+    <ProtectedRoute allowedRoles={["admin", "faculty"]}>
+      <MarksManagement />
+    </ProtectedRoute>
+  }
+/>
+
+        <Route
+  path="/faculty/profile"
+  element={
+    <ProtectedRoute allowedRoles={["faculty"]}>
+      <FacultyProfile />
+    </ProtectedRoute>
+  }
+/>
+
+        <Route
+  path="/faculty-management"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <Faculty />
+    </ProtectedRoute>
+  }
+/>
+        <Route
+  path="/student/profile"
+  element={
+    <ProtectedRoute allowedRoles={["student"]}>
+      <StudentProfile />
+    </ProtectedRoute>
+  }
+/>
+
+{/* Student Attendance */}
+
+<Route
+  path="/student/attendance"
+  element={
+    <ProtectedRoute allowedRoles={["student"]}>
+      <StudentAttendance />
+    </ProtectedRoute>
+  }
+/>
+
+{/* Student Academics */}
+
+<Route
+  path="/student/academics"
+  element={
+    <ProtectedRoute allowedRoles={["student"]}>
+      <StudentAcademics />
+    </ProtectedRoute>
+  }
+/>
+
+{/* Student Risk Analysis */}
+
+<Route
+  path="/student/risk"
+  element={
+    <ProtectedRoute allowedRoles={["student"]}>
+      <StudentRisk />
+    </ProtectedRoute>
+  }
+/>
+
+{/* Student Announcements */}
+
+<Route
+  path="/student/announcements"
+  element={
+    <ProtectedRoute allowedRoles={["student"]}>
+      <StudentAnnouncements />
+    </ProtectedRoute>
+  }
+/>
+        <Route
+          element={
+            <ProtectedRoute>
+              <DashboardLayout />
+            </ProtectedRoute>
+          }
+        >
+
+          {/* Automatic Role Redirect */}
+
+          <Route index element={<RoleRedirect />} />
+
+          {/* Admin Dashboard */}
+
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Overview />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Faculty Dashboard */}
+
+          <Route
+            path="/faculty"
+            element={
+              <ProtectedRoute allowedRoles={["faculty"]}>
+                <FacultyDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Dashboard */}
+
+          <Route
+            path="/student"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Students Management */}
+
+          <Route
+            path="/students"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Students />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Attendance */}
+
+          <Route
+            path="/attendance"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "faculty"]}>
+                <Attendance />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Academics */}
+
+          <Route
+            path="/academics"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "faculty"]}>
+                <Academics />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Analytics */}
+
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Analytics />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Risk Prediction */}
+
+          <Route
+            path="/risk-prediction"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "faculty"]}>
+                <RiskPrediction />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Announcements */}
+
+          <Route
+            path="/announcements"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Announcements />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Settings */}
+
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
+
+        </Route>
+
+        {/* Invalid URLs */}
+
+        <Route path="*" element={<NotFound />} />
+
+      </Routes>
+    </BrowserRouter>
+
+    
+  );
+}
+
+export default App;

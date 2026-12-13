@@ -1,0 +1,113 @@
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
+
+const attendanceData = [
+  { month: "Jul", attendance: 78 },
+  { month: "Aug", attendance: 82 },
+  { month: "Sep", attendance: 75 },
+  { month: "Oct", attendance: 88 },
+  { month: "Nov", attendance: 86 },
+  { month: "Dec", attendance: 91 },
+];
+
+function AttendanceChart() {
+  return (
+    <div className="bg-white border border-[#EEEAF5]
+                    rounded-2xl p-6 min-w-0">
+
+      {/* Chart Heading */}
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold text-[#242238]">
+          Attendance Trends
+        </h2>
+
+        <p className="text-sm text-[#8B879D] mt-1">
+          Monthly attendance performance
+        </p>
+      </div>
+
+      {/* Chart */}
+      <div className="w-full h-[280px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={attendanceData}>
+
+            {/* Gradient */}
+            <defs>
+              <linearGradient
+                id="attendanceGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop
+                  offset="5%"
+                  stopColor="#A78BFA"
+                  stopOpacity={0.4}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="#A78BFA"
+                  stopOpacity={0.02}
+                />
+              </linearGradient>
+            </defs>
+
+            <CartesianGrid
+              strokeDasharray="4 4"
+              vertical={false}
+              stroke="#EEEAF5"
+            />
+
+            <XAxis
+              dataKey="month"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "#8B879D", fontSize: 12 }}
+            />
+
+            <YAxis
+              domain={[0, 100]}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(value) => `${value}%`}
+              tick={{ fill: "#8B879D", fontSize: 12 }}
+            />
+
+            <Tooltip
+              formatter={(value) => [
+                `${value}%`,
+                "Attendance",
+              ]}
+              contentStyle={{
+                borderRadius: "12px",
+                border: "1px solid #EEEAF5",
+                backgroundColor: "#FFFFFF",
+              }}
+            />
+
+            <Area
+              type="monotone"
+              dataKey="attendance"
+              stroke="#7C5CC4"
+              strokeWidth={3}
+              fill="url(#attendanceGradient)"
+              activeDot={{ r: 6 }}
+            />
+
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+    </div>
+  );
+}
+
+export default AttendanceChart;
