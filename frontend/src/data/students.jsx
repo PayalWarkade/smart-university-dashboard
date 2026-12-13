@@ -1,0 +1,42 @@
+export const students = [
+  {
+    id: "ST001",
+    name: "Aarav Sharma",
+    department: "CSE",
+    attendance: 92,
+    cgpa: 8.9,
+    risk: "Low",
+  },
+  {
+    id: "ST002",
+    name: "Priya Verma",
+    department: "AI & DS",
+    attendance: 85,
+    cgpa: 8.2,
+    risk: "Low",
+  },
+  {
+    id: "ST003",
+    name: "Rohan Mishra",
+    department: "AI & ML",
+    attendance: 68,
+    cgpa: 6.8,
+    risk: "Medium",
+  },
+  {
+    id: "ST004",
+    name: "Sneha Gupta",
+    department: "IT",
+    attendance: 94,
+    cgpa: 9.1,
+    risk: "Low",
+  },
+  {
+    id: "ST005",
+    name: "Aditya Patel",
+    department: "ECE",
+    attendance: 52,
+    cgpa: 5.6,
+    risk: "High",
+  },
+];
