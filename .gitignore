@@ -1,3 +1,4 @@
+
 # =========================
 # Environment and secrets
 # =========================
@@ -31,6 +32,18 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .coverage
+
+# =========================
+# SQLite and Databases
+# =========================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.sqlite-journal
+
+# UniSmart local database
+backend/unismart.db
 
 # =========================
 # Machine Learning
@@ -102,6 +115,7 @@ lerna-debug.log*
 # =========================
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # =========================
 # Temporary files
