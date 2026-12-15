@@ -23,14 +23,14 @@ import StudentAnnouncements from "./pages/StudentAnnouncements";
 import StudentProfile from "./pages/StudentProfile";
 import FacultyProfile from "./pages/FacultyProfile";
 import MarksManagement from "./pages/MarksManagement";
-
+import AttendancePlanner from "./pages/AttendancePlanner";
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Faculty from "./pages/Faculty";
 
-import StudentRisk from "./pages/StudentRisk"; 
+import StudentRisk from "./pages/StudentRisk";
 import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
 import Attendance from "./pages/Attendance";
@@ -90,8 +90,7 @@ function Overview() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center
-                      justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
 
         <div>
 
@@ -103,8 +102,7 @@ function Overview() {
             Monitor, analyze and improve academic performance.
           </p>
 
-          <div className="flex items-center gap-2
-                          mt-4 text-sm text-[#77738B]">
+          <div className="flex items-center gap-2 mt-4 text-sm text-[#77738B]">
 
             <CalendarDays
               size={17}
@@ -118,9 +116,7 @@ function Overview() {
         </div>
 
         {/* Backend Status */}
-        <div className="flex items-center gap-2
-                        bg-white border border-[#EEEAF5]
-                        rounded-xl px-4 py-3">
+        <div className="flex items-center gap-2 bg-white border border-[#EEEAF5] rounded-xl px-4 py-3">
 
           <Activity
             size={17}
@@ -154,6 +150,8 @@ function Overview() {
   );
 }
 
+
+// Role Redirect
 function RoleRedirect() {
   const { role } = useAuth();
 
@@ -171,7 +169,6 @@ function RoleRedirect() {
 
   return <Navigate to="/unauthorized" replace />;
 }
-
 
 
 // Main Application
@@ -270,6 +267,17 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["student"]}>
                 <StudentAttendance />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Attendance Planner */}
+
+          <Route
+            path="/student/attendance-planner"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <AttendancePlanner />
               </ProtectedRoute>
             }
           />
@@ -403,8 +411,6 @@ function App() {
 
       </Routes>
     </BrowserRouter>
-
-    
   );
 }
 

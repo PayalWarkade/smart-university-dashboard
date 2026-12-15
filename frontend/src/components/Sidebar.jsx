@@ -12,6 +12,7 @@ import {
   User,
   UserRound,
   ClipboardList,
+  Calculator,
 } from "lucide-react";
 
 import { NavLink, useNavigate } from "react-router-dom";
@@ -21,8 +22,7 @@ function Sidebar() {
   const { profile, role, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Role-specific navigation menus
-
+  // Admin Navigation Menu
   const adminMenu = [
     {
       name: "Overview",
@@ -45,10 +45,10 @@ function Sidebar() {
       icon: BookOpen,
     },
     {
-  name: "Marks Management",
-  path: "/marks-management",
-  icon: ClipboardList,
-},
+      name: "Marks Management",
+      path: "/marks-management",
+      icon: ClipboardList,
+    },
     {
       name: "Analytics",
       path: "/analytics",
@@ -70,12 +70,13 @@ function Sidebar() {
       icon: Settings,
     },
     {
-  name: "Faculty",
-  path: "/faculty-management",
-  icon: UserRound,
-},
+      name: "Faculty",
+      path: "/faculty-management",
+      icon: UserRound,
+    },
   ];
 
+  // Faculty Navigation Menu
   const facultyMenu = [
     {
       name: "Overview",
@@ -93,57 +94,62 @@ function Sidebar() {
       icon: BookOpen,
     },
     {
-  name: "Marks Management",
-  path: "/marks-management",
-  icon: ClipboardList,
-},
+      name: "Marks Management",
+      path: "/marks-management",
+      icon: ClipboardList,
+    },
     {
       name: "Risk Prediction",
       path: "/risk-prediction",
       icon: BrainCircuit,
     },
     {
-  name: "My Profile",
-  path: "/faculty/profile",
-  icon: User,
-},
+      name: "My Profile",
+      path: "/faculty/profile",
+      icon: User,
+    },
   ];
 
- const studentMenu = [
-  {
-    name: "Overview",
-    path: "/student",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "My Attendance",
-    path: "/student/attendance",
-    icon: CalendarCheck,
-  },
-  {
-    name: "My Academics",
-    path: "/student/academics",
-    icon: BookOpen,
-  },
-  {
-    name: "My Risk Analysis",
-    path: "/student/risk",
-    icon: BrainCircuit,
-  },
-  {
-    name: "Announcements",
-    path: "/student/announcements",
-    icon: Megaphone,
-  },
-  {
-    name: "My Profile",
-    path: "/student/profile",
-    icon: User,
-  },
-];
+  // Student Navigation Menu
+  const studentMenu = [
+    {
+      name: "Overview",
+      path: "/student",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "My Attendance",
+      path: "/student/attendance",
+      icon: CalendarCheck,
+    },
+    {
+      name: "Attendance Planner",
+      path: "/student/attendance-planner",
+      icon: Calculator,
+    },
+    {
+      name: "My Academics",
+      path: "/student/academics",
+      icon: BookOpen,
+    },
+    {
+      name: "My Risk Analysis",
+      path: "/student/risk",
+      icon: BrainCircuit,
+    },
+    {
+      name: "Announcements",
+      path: "/student/announcements",
+      icon: Megaphone,
+    },
+    {
+      name: "My Profile",
+      path: "/student/profile",
+      icon: User,
+    },
+  ];
 
-  // Select menu according to user role
-
+  // Select Menu According to User Role
   const menuByRole = {
     admin: adminMenu,
     faculty: facultyMenu,
@@ -166,8 +172,7 @@ function Sidebar() {
     student: "ST",
   };
 
-  // Logout functionality
-
+  // Logout Functionality
   const handleLogout = async () => {
     try {
       await logout();
@@ -181,9 +186,7 @@ function Sidebar() {
     <aside className="w-64 h-screen sticky top-0 bg-white border-r border-[#EEEAF5] flex flex-col p-5 overflow-y-auto shrink-0">
 
       {/* Logo */}
-
       <div className="flex items-center gap-3 mb-10">
-
         <div className="bg-[#EDE7FA] p-3 rounded-xl">
           <GraduationCap
             size={26}
@@ -200,19 +203,15 @@ function Sidebar() {
             {roleLabel} Portal
           </p>
         </div>
-
       </div>
 
       {/* Navigation */}
-
       <p className="text-xs font-semibold text-[#8B879D] mb-4 tracking-wider">
         MAIN MENU
       </p>
 
       <nav className="flex flex-col gap-2">
-
         {menuItems.map((item) => {
-
           const Icon = item.icon;
 
           return (
@@ -230,33 +229,23 @@ function Sidebar() {
                 }`
               }
             >
-
               <Icon size={20} />
-
               <span>{item.name}</span>
-
             </NavLink>
           );
         })}
-
       </nav>
 
       {/* User Profile */}
-
       <div className="mt-auto pt-6">
-
         <div className="border-t border-[#EEEAF5] pt-5">
 
           <div className="flex items-center gap-3 mb-5">
-
             <div className="w-10 h-10 shrink-0 rounded-full bg-[#EDE7FA] text-[#7C5CC4] flex items-center justify-center font-semibold">
-
               {initials[role] ?? "US"}
-
             </div>
 
             <div className="min-w-0">
-
               <h3 className="text-sm font-semibold text-[#242238] truncate">
                 {profile?.full_name || roleLabel}
               </h3>
@@ -264,26 +253,19 @@ function Sidebar() {
               <p className="text-xs text-[#8B879D]">
                 {roleLabel}
               </p>
-
             </div>
-
           </div>
 
           {/* Logout Button */}
-
           <button
             onClick={handleLogout}
             className="flex items-center gap-3 w-full px-4 py-3 rounded-xl text-red-500 hover:bg-red-50 transition-all cursor-pointer text-sm"
           >
-
             <LogOut size={20} />
-
             Logout
-
           </button>
 
         </div>
-
       </div>
 
     </aside>

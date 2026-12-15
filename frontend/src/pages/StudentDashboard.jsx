@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import {
   GraduationCap,
   CalendarCheck,
@@ -6,7 +7,10 @@ import {
   TrendingUp,
   Bell,
   ShieldCheck,
+  Calculator,
 } from "lucide-react";
+
+import { Link } from "react-router-dom";
 
 import StatCard from "../components/StatCard";
 import { useAuth } from "../context/AuthContext";
@@ -14,26 +18,41 @@ import api, { extractErrorMessage } from "../services/api";
 
 function StudentDashboard() {
   const { profile } = useAuth();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+
     async function loadDashboard() {
       setLoading(true);
+
       try {
         const res = await api.get("/api/analytics/student-dashboard");
-        if (active) setData(res.data);
+
+        if (active) {
+          setData(res.data);
+        }
       } catch (err) {
         if (active) {
-          setError(extractErrorMessage(err, "Failed to load student dashboard."));
+          setError(
+            extractErrorMessage(
+              err,
+              "Failed to load student dashboard."
+            )
+          );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
+
     loadDashboard();
+
     return () => {
       active = false;
     };
@@ -63,6 +82,7 @@ function StudentDashboard() {
     <div className="space-y-6">
 
       {/* Welcome Section */}
+
       <div className="bg-[#EDE7FA] rounded-2xl p-7">
         <p className="text-[#7C5CC4] text-sm font-medium">
           STUDENT PORTAL
@@ -79,6 +99,7 @@ function StudentDashboard() {
       </div>
 
       {/* Statistics */}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
         <StatCard
@@ -131,8 +152,44 @@ function StudentDashboard() {
 
       </div>
 
+      {/* Attendance Planner Card */}
+
+      <Link
+        to="/student/attendance-planner"
+        className="block bg-white border border-[#EEEAF5] rounded-2xl p-6 hover:border-[#9274D1] hover:shadow-md transition-all group"
+      >
+        <div className="flex items-center justify-between gap-4">
+
+          <div className="flex items-center gap-4">
+
+            <div className="bg-[#EDE7FA] text-[#7C5CC4] p-4 rounded-xl">
+              <Calculator size={27} />
+            </div>
+
+            <div>
+              <h2 className="text-lg font-semibold text-[#242238] group-hover:text-[#7C5CC4]">
+                Attendance Planner
+              </h2>
+
+              <p className="text-sm text-[#8B879D] mt-1">
+                Manage your attendance smartly
+              </p>
+            </div>
+
+          </div>
+
+          <span className="text-[#7C5CC4] text-xl">
+            →
+          </span>
+
+        </div>
+      </Link>
+
       {/* Academic Performance */}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {/* Subject-wise Attendance */}
 
         <div className="bg-white rounded-2xl border border-[#EEEAF5] p-6">
 
@@ -150,6 +207,7 @@ function StudentDashboard() {
 
               <div className="flex justify-between text-sm mb-2">
                 <span>{subject.subject_name}</span>
+
                 <span className="font-semibold">
                   {subject.attendance}%
                 </span>
@@ -165,7 +223,9 @@ function StudentDashboard() {
                 />
 
               </div>
+
             </div>
+
           ))}
 
           {subjectAttendance.length === 0 && (
@@ -177,6 +237,7 @@ function StudentDashboard() {
         </div>
 
         {/* Announcements */}
+
         <div className="bg-white rounded-2xl border border-[#EEEAF5] p-6">
 
           <div className="flex items-center gap-3 mb-6">
