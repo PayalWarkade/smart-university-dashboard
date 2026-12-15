@@ -8,11 +8,35 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+
+const ROLE_LABELS = {
+  admin: "Administrator",
+  faculty: "Faculty",
+  student: "Student",
+};
+
+const ROLE_INITIALS = {
+  admin: "AD",
+  faculty: "FA",
+  student: "ST",
+};
 
 function Navbar() {
   const [search, setSearch] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const { profile, role } = useAuth();
+
+  const roleLabel = ROLE_LABELS[role] ?? "User";
+  const initials = ROLE_INITIALS[role] ?? "US";
+  const displayName = profile?.full_name || roleLabel;
+  const profilePath =
+    role === "faculty"
+      ? "/faculty/profile"
+      : role === "student"
+      ? "/student/profile"
+      : "/admin";
 
   return (
     <header className="sticky top-0 z-30 bg-white
@@ -101,16 +125,16 @@ function Navbar() {
                               bg-[#EDE7FA] text-[#7C5CC4]
                               flex items-center justify-center
                               font-semibold">
-                AD
+                {initials}
               </div>
 
               <div className="hidden sm:block text-left">
                 <p className="text-sm font-semibold text-[#242238]">
-                  Admin
+                  {displayName}
                 </p>
 
                 <p className="text-xs text-[#8B879D]">
-                  Administrator
+                  {roleLabel}
                 </p>
               </div>
 
@@ -126,22 +150,29 @@ function Navbar() {
                               bg-white rounded-xl shadow-lg
                               border border-[#EEEAF5] p-2">
 
-                <div className="flex items-center gap-3
-                                px-3 py-2 text-sm text-[#77738B]">
-                  <User size={17} />
-                  Admin Profile
-                </div>
-
                 <Link
-                  to="/settings"
+                  to={profilePath}
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2
-                             text-sm text-[#77738B]
+                  className="flex items-center gap-3
+                             px-3 py-2 text-sm text-[#77738B]
                              rounded-lg hover:bg-[#F8F7FC]"
                 >
-                  <Settings size={17} />
-                  Settings
+                  <User size={17} />
+                  {role === "admin" ? "Admin Overview" : "My Profile"}
                 </Link>
+
+                {role === "admin" && (
+                  <Link
+                    to="/settings"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2
+                               text-sm text-[#77738B]
+                               rounded-lg hover:bg-[#F8F7FC]"
+                  >
+                    <Settings size={17} />
+                    Settings
+                  </Link>
+                )}
 
               </div>
             )}

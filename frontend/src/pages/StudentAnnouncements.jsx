@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Megaphone,
@@ -9,83 +9,64 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
-
-const sampleAnnouncements = [
-  {
-    id: 1,
-    title: "Mid-Semester Examination Schedule",
-    description:
-      "Students are advised to check the examination timetable and prepare accordingly.",
-    category: "Examination",
-    priority: "High",
-    date: "2026-12-12",
-  },
-  {
-    id: 2,
-    title: "Attendance Requirement",
-    description:
-      "Students should regularly monitor their attendance through the student portal.",
-    category: "Academic",
-    priority: "High",
-    date: "2026-12-11",
-  },
-  {
-    id: 3,
-    title: "Minor Project Submission",
-    description:
-      "Complete your project documentation and prepare for the final demonstration.",
-    category: "Academic",
-    priority: "Normal",
-    date: "2026-12-10",
-  },
-  {
-    id: 4,
-    title: "Technical Workshop",
-    description:
-      "Students are invited to participate in the upcoming technical workshop.",
-    category: "Event",
-    priority: "Normal",
-    date: "2026-12-09",
-  },
-];
+import api, { extractErrorMessage } from "../services/api";
 
 function StudentAnnouncements() {
-
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+
+  useEffect(() => {
+    let active = true;
+    async function loadAnnouncements() {
+      setLoading(true);
+      try {
+        const res = await api.get("/api/announcements");
+        if (active) setAnnouncements(res.data);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load announcements."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAnnouncements();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const categories = [
     "All",
     "Academic",
     "Examination",
+    "Placement",
     "Event",
     "General",
   ];
 
-  // Filter announcements
+  const filteredAnnouncements = announcements.filter((announcement) => {
+    const query = search.toLowerCase().trim();
 
-  const filteredAnnouncements = sampleAnnouncements.filter(
-    (announcement) => {
+    const matchesSearch =
+      announcement.title.toLowerCase().includes(query) ||
+      announcement.description.toLowerCase().includes(query);
 
-      const query = search.toLowerCase().trim();
+    const matchesCategory =
+      category === "All" || announcement.category === category;
 
-      const matchesSearch =
-        announcement.title.toLowerCase().includes(query) ||
-        announcement.description.toLowerCase().includes(query);
+    return matchesSearch && matchesCategory;
+  });
 
-      const matchesCategory =
-        category === "All" ||
-        announcement.category === category;
-
-      return matchesSearch && matchesCategory;
-    }
-  );
-
-  const importantCount = sampleAnnouncements.filter(
-    (announcement) => announcement.priority === "High"
+  const importantCount = announcements.filter(
+    (announcement) =>
+      announcement.priority === "Important" || announcement.priority === "High"
   ).length;
 
-  const academicCount = sampleAnnouncements.filter(
+  const academicCount = announcements.filter(
     (announcement) => announcement.category === "Academic"
   ).length;
 
@@ -93,7 +74,6 @@ function StudentAnnouncements() {
     <div className="space-y-6">
 
       {/* Page Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           Announcements
@@ -104,13 +84,18 @@ function StudentAnnouncements() {
         </p>
       </div>
 
-      {/* Statistics */}
+      {error && (
+        <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-xl p-4 text-sm">
+          {error}
+        </div>
+      )}
 
+      {/* Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
 
         <StatCard
           title="Total Notices"
-          value={sampleAnnouncements.length}
+          value={announcements.length}
           icon={Megaphone}
           color="#7C5CC4"
           bgColor="#EDE7FA"
@@ -138,7 +123,6 @@ function StudentAnnouncements() {
       </div>
 
       {/* Search and Filters */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-5 space-y-4">
 
         <div className="flex items-center gap-3 bg-[#F8F7FC] rounded-xl px-4 py-3">
@@ -182,13 +166,13 @@ function StudentAnnouncements() {
       </div>
 
       {/* Results Count */}
-
       <p className="text-sm text-[#8B879D]">
-        Showing {filteredAnnouncements.length} announcements
+        {loading
+          ? "Loading announcements..."
+          : `Showing ${filteredAnnouncements.length} announcements`}
       </p>
 
       {/* Announcement Cards */}
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
         {filteredAnnouncements.map((announcement) => (
@@ -209,7 +193,8 @@ function StudentAnnouncements() {
 
               </div>
 
-              {announcement.priority === "High" && (
+              {(announcement.priority === "Important" ||
+                announcement.priority === "High") && (
 
                 <span className="px-3 py-1 rounded-full bg-red-100 text-red-600 text-xs font-semibold">
                   Important
@@ -240,9 +225,7 @@ function StudentAnnouncements() {
 
               <span className="text-xs text-[#8B879D]">
 
-                {new Date(
-                  announcement.date + "T00:00:00"
-                ).toLocaleDateString("en-IN", {
+                {new Date(announcement.created_at).toLocaleDateString("en-IN", {
                   day: "numeric",
                   month: "short",
                   year: "numeric",
@@ -259,8 +242,7 @@ function StudentAnnouncements() {
       </div>
 
       {/* Empty State */}
-
-      {filteredAnnouncements.length === 0 && (
+      {!loading && filteredAnnouncements.length === 0 && (
 
         <div className="bg-white border border-[#EEEAF5] rounded-2xl p-12 text-center">
 

@@ -1,27 +1,44 @@
+from collections.abc import Generator
 
-import os
-from pathlib import Path
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-import psycopg
-from dotenv import load_dotenv
+from app.core.config import settings
 
-# Find the .env file in the backend folder
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+connect_args = (
+    {"check_same_thread": False}
+    if settings.DATABASE_URL.startswith("sqlite")
+    else {}
+)
 
-# Load environment variables
-load_dotenv(dotenv_path=ENV_FILE, override=True)
+engine = create_engine(
+    settings.DATABASE_URL,
+    connect_args=connect_args,
+)
 
-# Get database URL
-DATABASE_URL = os.getenv("DATABASE_URL")
+if settings.DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
-def get_db_connection():
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine,
+)
 
-    if not DATABASE_URL:
-        raise ValueError(
-            f"DATABASE_URL not found. Checked file: {ENV_FILE}"
-        )
 
-    connection = psycopg.connect(DATABASE_URL)
+class Base(DeclarativeBase):
+    """Base declarative class for all SQLAlchemy ORM models."""
 
-    return connection
+
+def get_db() -> Generator[Session, None, None]:
+    """Provide a transactional SQLAlchemy session per request."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

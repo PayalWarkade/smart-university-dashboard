@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
@@ -9,27 +10,41 @@ import {
 
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
 
 function StudentProfile({ isFaculty = false }) {
   const { profile, user, role, logout } = useAuth();
-
+  const [details, setDetails] = useState(null);
   const navigate = useNavigate();
 
-  // Actual authenticated user information
+  useEffect(() => {
+    let active = true;
+    async function loadProfileDetails() {
+      try {
+        const endpoint = isFaculty ? "/api/faculty/me" : "/api/students/me";
+        const res = await api.get(endpoint);
+        if (active) setDetails(res.data);
+      } catch {
+        // Fallback to basic user info if profile lookup fails
+      }
+    }
+    loadProfileDetails();
+    return () => {
+      active = false;
+    };
+  }, [isFaculty]);
 
-  const fullName = profile?.full_name || "Student";
+  const fullName =
+    details?.full_name || profile?.full_name || (isFaculty ? "Faculty" : "Student");
 
-  const email = profile?.email || user?.email || "Not available";
+  const email = details?.email || profile?.email || user?.email || "Not available";
 
-  
-    const roleLabel =
-  role === "student"
-    ? "Student"
-    : role === "faculty"
-    ? "Faculty"
-    : role || "User";
-
-  // Generate initials from the user's name
+  const roleLabel =
+    role === "student"
+      ? "Student"
+      : role === "faculty"
+      ? "Faculty"
+      : role || "User";
 
   const initials = fullName
     .trim()
@@ -39,8 +54,6 @@ function StudentProfile({ isFaculty = false }) {
     .join("")
     .toUpperCase();
 
-  // Format account creation date
-
   const joinedDate = user?.created_at
     ? new Date(user.created_at).toLocaleDateString("en-IN", {
         day: "numeric",
@@ -48,8 +61,6 @@ function StudentProfile({ isFaculty = false }) {
         year: "numeric",
       })
     : "Not available";
-
-  // Logout functionality
 
   const handleLogout = async () => {
     try {
@@ -83,96 +94,83 @@ function StudentProfile({ isFaculty = false }) {
     },
   ];
 
-  // Academic details will be fetched later
-
   const academicInformation = isFaculty
-  ? [
-      {
-        label: "Employee ID",
-        value: "Not connected yet",
-      },
-      {
-        label: "Department",
-        value: "Not connected yet",
-      },
-      {
-        label: "Designation",
-        value: "Not connected yet",
-      },
-      {
-        label: "Assigned Subjects",
-        value: "Not connected yet",
-      },
-    ]
-  : [
-      {
-        label: "Enrollment Number",
-        value: "Not connected yet",
-      },
-      {
-        label: "Department",
-        value: "Not connected yet",
-      },
-      {
-        label: "Semester",
-        value: "Not connected yet",
-      },
-      {
-        label: "Section",
-        value: "Not connected yet",
-      },
-    ];
+    ? [
+        {
+          label: "Employee ID",
+          value: details?.employee_id || "—",
+        },
+        {
+          label: "Department",
+          value: details?.department_name || "—",
+        },
+        {
+          label: "Designation",
+          value: details?.designation || "—",
+        },
+        {
+          label: "Assigned Subjects",
+          value:
+            details?.assigned_subjects_count !== undefined
+              ? String(details.assigned_subjects_count)
+              : "—",
+        },
+      ]
+    : [
+        {
+          label: "Enrollment Number",
+          value: details?.enrollment_number || "—",
+        },
+        {
+          label: "Department",
+          value: details?.department_name || "—",
+        },
+        {
+          label: "Semester",
+          value: details?.semester ? `Semester ${details.semester}` : "—",
+        },
+        {
+          label: "Section",
+          value: details?.section ? `Section ${details.section}` : "—",
+        },
+      ];
 
   return (
     <div className="space-y-6">
 
       {/* Page Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           My Profile
         </h1>
 
         <p className="text-sm text-[#8B879D] mt-2">
-          View your personal information and account details.
+          View your account details and academic profile information.
         </p>
       </div>
 
-      {/* Profile Banner */}
+      {/* Profile Header Card */}
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
 
-      <div className="bg-white border border-[#EEEAF5] rounded-2xl overflow-hidden">
+        <div className="flex items-center gap-5">
 
-        <div className="h-32 bg-gradient-to-r from-[#DCD0F5] via-[#EDE7FA] to-[#C4B5FD]" />
+          <div className="w-20 h-20 shrink-0 rounded-full bg-[#EDE7FA] text-[#7C5CC4] flex items-center justify-center text-2xl font-bold">
+            {initials || "US"}
+          </div>
 
-        <div className="px-6 pb-6">
+          <div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+            <h2 className="text-2xl font-bold text-[#242238]">
+              {fullName}
+            </h2>
 
-            {/* Profile Avatar */}
+            <p className="text-sm text-[#8B879D] mt-1">
+              {email}
+            </p>
 
-            <div className="w-24 h-24 -mt-10 rounded-full bg-[#EDE7FA] border-4 border-white flex items-center justify-center text-3xl font-bold text-[#7C5CC4] relative">
-
-              {initials}
-
-            </div>
-
-            <div className="pt-3">
-
-              <h2 className="text-2xl font-bold text-[#242238]">
-                {fullName}
-              </h2>
-
-              <p className="text-sm text-[#8B879D] mt-1 break-all">
-                {email}
-              </p>
-
-              <span className="inline-block mt-3 px-4 py-1.5 rounded-full bg-[#EDE7FA] text-[#7C5CC4] text-xs font-semibold">
-
-                {roleLabel}
-
-              </span>
-
-            </div>
+            <span className="inline-block mt-3 px-3 py-1 rounded-full bg-[#EDE7FA] text-[#7C5CC4] text-xs font-semibold">
+              {roleLabel} Account
+            </span>
 
           </div>
 
@@ -180,110 +178,109 @@ function StudentProfile({ isFaculty = false }) {
 
       </div>
 
-      {/* Personal Information */}
+      {/* Information Sections */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
+        {/* Personal Information */}
+        <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
-        <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-6">
+            <User className="text-[#7C5CC4]" />
 
-          <User className="text-[#7C5CC4]" />
+            <h2 className="text-lg font-semibold">
+              Account Information
+            </h2>
+          </div>
 
-          <h2 className="text-lg font-semibold text-[#242238]">
-            Personal Information
-          </h2>
+          <div className="space-y-4">
 
-        </div>
+            {personalInformation.map((item) => {
+              const Icon = item.icon;
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              return (
+                <div
+                  key={item.label}
+                  className="flex items-center gap-4 bg-[#F8F7FC] rounded-xl p-4"
+                >
 
-          {personalInformation.map((item) => {
-            const Icon = item.icon;
+                  <div className="p-2.5 rounded-lg bg-[#EDE7FA] text-[#7C5CC4]">
+                    <Icon size={18} />
+                  </div>
 
-            return (
-              <div key={item.label}>
+                  <div className="min-w-0">
 
-                <p className="text-sm font-medium text-[#625D73] mb-2">
-                  {item.label}
-                </p>
+                    <p className="text-xs text-[#8B879D]">
+                      {item.label}
+                    </p>
 
-                <div className="flex items-center gap-3 bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-4">
+                    <p className="text-sm font-semibold text-[#242238] mt-1 break-all">
+                      {item.value}
+                    </p>
 
-                  <Icon
-                    size={18}
-                    className="text-[#7C5CC4] shrink-0"
-                  />
-
-                  <span className="text-sm text-[#242238] break-all">
-                    {item.value}
-                  </span>
+                  </div>
 
                 </div>
+              );
+            })}
+
+          </div>
+
+        </div>
+
+        {/* Academic Information */}
+        <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
+
+          <div className="flex items-center gap-3 mb-6">
+            <GraduationCap className="text-[#7C5CC4]" />
+
+            <h2 className="text-lg font-semibold">
+              {isFaculty ? "Faculty Details" : "Academic Details"}
+            </h2>
+          </div>
+
+          <div className="space-y-4">
+
+            {academicInformation.map((item) => (
+
+              <div
+                key={item.label}
+                className="flex justify-between gap-4 bg-[#F8F7FC] rounded-xl p-4 text-sm"
+              >
+
+                <span className="text-[#8B879D]">
+                  {item.label}
+                </span>
+
+                <span className="font-medium text-[#242238] text-right">
+                  {item.value}
+                </span>
 
               </div>
-            );
-          })}
+
+            ))}
+
+          </div>
+
+          <p className="text-xs text-[#8B879D] mt-5">
+            {details?.phone ? `Contact: ${details.phone}` : ""}
+          </p>
 
         </div>
-
-      </div>
-
-      {/* Academic Information */}
-
-      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
-
-        <div className="flex items-center gap-3 mb-6">
-
-          <GraduationCap className="text-[#7C5CC4]" />
-
-         <h2 className="text-lg font-semibold text-[#242238]">
-  {isFaculty ? "Professional Information" : "Academic Information"}
-</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-          {academicInformation.map((item) => (
-
-            <div key={item.label}>
-
-              <p className="text-sm font-medium text-[#625D73] mb-2">
-                {item.label}
-              </p>
-
-              <div className="bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-4 text-sm text-[#8B879D]">
-
-                {item.value}
-
-              </div>
-
-            </div>
-
-          ))}
-
-        </div>
-
-        <p className="text-xs text-[#8B879D] mt-5">
-          Academic details will be available after database
-          integration.
-        </p>
 
       </div>
 
       {/* Account Security */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
-        <div className="flex items-center gap-3 mb-4">
-
+        <div className="flex items-center gap-3 mb-6">
           <ShieldCheck className="text-[#7C5CC4]" />
 
           <h2 className="text-lg font-semibold">
             Account Security
           </h2>
-
         </div>
 
-        <div className="bg-green-50 rounded-xl p-4 flex items-center gap-3">
+        <div className="flex items-center gap-4 bg-green-50 border border-green-100 rounded-xl p-4">
 
           <ShieldCheck
             size={22}
@@ -297,7 +294,7 @@ function StudentProfile({ isFaculty = false }) {
             </h3>
 
             <p className="text-xs text-green-600 mt-1">
-              You are signed in through Supabase Authentication.
+              You are signed in using local JWT authentication.
             </p>
 
           </div>

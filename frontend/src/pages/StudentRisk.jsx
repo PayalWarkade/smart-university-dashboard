@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   BrainCircuit,
   CalendarCheck,
@@ -12,53 +13,57 @@ import {
 
 import { Link } from "react-router-dom";
 import StatCard from "../components/StatCard";
+import api, { extractErrorMessage } from "../services/api";
 
 function StudentRisk() {
+  const [riskData, setRiskData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Temporary sample student data
+  useEffect(() => {
+    let active = true;
+    async function loadRisk() {
+      setLoading(true);
+      try {
+        const res = await api.get("/api/risk/me");
+        if (active) setRiskData(res.data);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load risk assessment."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadRisk();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const student = {
-    attendance: 68,
-    cgpa: 8.2,
-    averageMarks: 79.6,
-    backlogs: 0,
-    totalLectures: 100,
-    attendedLectures: 68,
-  };
-
-  // Temporary rule-based risk assessment
-  // Will be replaced by the ML model
-
-  let riskScore = 0;
-
-  if (student.attendance < 60) {
-    riskScore += 60;
-  } else if (student.attendance < 75) {
-    riskScore += 45;
+  if (loading) {
+    return (
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+        Loading academic risk analysis...
+      </div>
+    );
   }
 
-  if (student.cgpa < 6) {
-    riskScore += 20;
-  } else if (student.cgpa < 7) {
-    riskScore += 10;
+  if (error) {
+    return (
+      <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-2xl p-5 text-sm">
+        {error}
+      </div>
+    );
   }
 
-  if (student.averageMarks < 50) {
-    riskScore += 10;
-  }
-
-  if (student.backlogs > 0) {
-    riskScore += 10;
-  }
-
-  riskScore = Math.min(riskScore, 100);
-
-  const riskLevel =
-    riskScore >= 60
-      ? "High"
-      : riskScore >= 30
-      ? "Medium"
-      : "Low";
+  const attendance = riskData?.attendance_percentage ?? 0;
+  const cgpa = riskData?.cgpa ?? 0;
+  const averageMarks = riskData?.average_marks ?? 0;
+  const backlogs = riskData?.backlogs ?? 0;
+  const riskScore = riskData?.risk_score ?? 0;
+  const riskLevel = riskData?.risk_level ?? "Low";
+  const recommendations = riskData?.recommendations ?? [];
 
   const riskColors = {
     Low: {
@@ -75,89 +80,39 @@ function StudentRisk() {
     },
   };
 
-  const theme = riskColors[riskLevel];
-
-  // Attendance improvement calculation
-
-  const requiredLectures = Math.max(
-    0,
-    Math.ceil(
-      (75 * student.totalLectures -
-        100 * student.attendedLectures) / 25
-    )
-  );
-
-  // Risk factors
+  const theme = riskColors[riskLevel] || riskColors.Low;
 
   const factors = [
     {
       title: "Attendance",
-      warning: student.attendance < 75,
+      warning: attendance < 75,
       description:
-        student.attendance < 75
-          ? "Your attendance is below the selected 75% target."
-          : "Your attendance meets the selected target.",
+        attendance < 75
+          ? "Your attendance is below the 75% requirement."
+          : "Your attendance meets the 75% target.",
     },
     {
       title: "Academic Performance",
-      warning:
-        student.cgpa < 7 ||
-        student.averageMarks < 50,
+      warning: cgpa < 7 || (averageMarks > 0 && averageMarks < 50),
       description:
-        student.cgpa < 7 ||
-        student.averageMarks < 50
+        cgpa < 7 || (averageMarks > 0 && averageMarks < 50)
           ? "Your academic performance needs improvement."
           : "Your current academic performance is satisfactory.",
     },
     {
       title: "Active Backlogs",
-      warning: student.backlogs > 0,
+      warning: backlogs > 0,
       description:
-        student.backlogs > 0
-          ? `You have ${student.backlogs} active backlogs.`
-          : "No active backlogs in the sample records.",
+        backlogs > 0
+          ? `You have ${backlogs} active backlog(s).`
+          : "No active backlogs recorded.",
     },
   ];
-
-  // Generate recommendations
-
-  const recommendations = [];
-
-  if (student.attendance < 75) {
-    recommendations.push(
-      `Attend the next ${requiredLectures} consecutive lectures to reach 75% attendance.`
-    );
-  }
-
-  if (student.cgpa < 7) {
-    recommendations.push(
-      "Focus on improving your CGPA through regular revision and practice."
-    );
-  } else {
-    recommendations.push(
-      "Maintain consistent academic performance."
-    );
-  }
-
-  if (student.backlogs > 0) {
-    recommendations.push(
-      "Prioritize clearing your active backlogs."
-    );
-  }
-
-  recommendations.push(
-    "Revise difficult subjects regularly."
-  );
-
-  recommendations.push(
-    "Consult your faculty mentor for academic guidance."
-  );
 
   return (
     <div className="space-y-6">
 
       {/* Page Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           My Risk Analysis
@@ -168,15 +123,12 @@ function StudentRisk() {
         </p>
       </div>
 
-      {/* Prototype Notice */}
-
+      {/* Model Notice */}
       <div className="bg-[#EDE7FA] text-[#7C5CC4] rounded-xl p-4 text-sm">
-        Prototype assessment using sample data and
-        rule-based scoring. ML integration is pending.
+        Rule-based academic risk assessment computed from your live attendance, CGPA, and examination records.
       </div>
 
       {/* Risk Assessment */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <div className="flex items-center gap-3 mb-6">
@@ -195,7 +147,6 @@ function StudentRisk() {
         <div className="flex flex-col md:flex-row items-center gap-8">
 
           {/* Circular Risk Score */}
-
           <div
             className="w-44 h-44 shrink-0 rounded-full flex items-center justify-center"
             style={{
@@ -221,7 +172,6 @@ function StudentRisk() {
           </div>
 
           {/* Risk Description */}
-
           <div>
 
             <span
@@ -257,12 +207,11 @@ function StudentRisk() {
       </div>
 
       {/* Academic Indicators */}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
         <StatCard
           title="Attendance"
-          value={`${student.attendance}%`}
+          value={`${attendance}%`}
           icon={CalendarCheck}
           color="#D97706"
           bgColor="#FEF3C7"
@@ -271,7 +220,7 @@ function StudentRisk() {
 
         <StatCard
           title="Current CGPA"
-          value={student.cgpa.toFixed(2)}
+          value={Number(cgpa).toFixed(2)}
           icon={GraduationCap}
           color="#16A34A"
           bgColor="#DCFCE7"
@@ -280,7 +229,7 @@ function StudentRisk() {
 
         <StatCard
           title="Average Marks"
-          value={`${student.averageMarks}%`}
+          value={`${averageMarks}%`}
           icon={TrendingUp}
           color="#7C5CC4"
           bgColor="#EDE7FA"
@@ -289,17 +238,16 @@ function StudentRisk() {
 
         <StatCard
           title="Backlogs"
-          value={student.backlogs}
+          value={backlogs}
           icon={BookOpen}
-          color="#16A34A"
-          bgColor="#DCFCE7"
+          color={backlogs > 0 ? "#DC2626" : "#16A34A"}
+          bgColor={backlogs > 0 ? "#FEE2E2" : "#DCFCE7"}
           description="Active backlogs"
         />
 
       </div>
 
       {/* Risk Factors */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <h2 className="text-lg font-semibold mb-6">
@@ -358,7 +306,6 @@ function StudentRisk() {
       </div>
 
       {/* Recommendations */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <div className="flex items-center gap-3 mb-6">

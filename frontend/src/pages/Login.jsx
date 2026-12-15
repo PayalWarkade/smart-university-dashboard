@@ -13,9 +13,9 @@ import {
   BrainCircuit,
 } from "lucide-react";
 
-import { supabase } from "../lib/supabase";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { extractErrorMessage } from "../services/api";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -23,9 +23,7 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { session, loading: authLoading } = useAuth();
-  console.log("Active session:", Boolean(session));
-console.log("Auth loading:", authLoading);
+  const { session, loading: authLoading, login } = useAuth();
 
   // Login functionality
   const handleLogin = async (e) => {
@@ -35,18 +33,9 @@ console.log("Auth loading:", authLoading);
     setError("");
 
     try {
-      const { error } =
-        await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-      if (error) {
-        throw error;
-      }
-
+      await login(email, password);
     } catch (err) {
-      setError(err.message || "Unable to sign in.");
+      setError(extractErrorMessage(err, "Unable to sign in."));
     } finally {
       setLoading(false);
     }
@@ -69,21 +58,22 @@ console.log("Auth loading:", authLoading);
       description: "Identify students who need academic support.",
     },
   ];
-  if (authLoading) {
-  return (
-    <div className="min-h-screen flex items-center
-                    justify-center bg-[#F8F7FC]">
-      <LoaderCircle
-        size={36}
-        className="animate-spin text-[#7C5CC4]"
-      />
-    </div>
-  );
-}
 
-if (session) {
-  return <Navigate to="/" replace />;
-}
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center
+                      justify-center bg-[#F8F7FC]">
+        <LoaderCircle
+          size={36}
+          className="animate-spin text-[#7C5CC4]"
+        />
+      </div>
+    );
+  }
+
+  if (session) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="min-h-screen grid grid-cols-1

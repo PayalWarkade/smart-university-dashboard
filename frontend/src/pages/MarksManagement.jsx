@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   Users,
@@ -9,16 +9,7 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
-import { students } from "../data/students";
-
-const subjects = [
-  "Machine Learning",
-  "Operating Systems",
-  "DBMS",
-  "Data Science",
-  "Computer Networks",
-  "Theory of Computation",
-];
+import api, { extractErrorMessage } from "../services/api";
 
 const exams = [
   "Mid Semester 1",
@@ -40,13 +31,95 @@ function getGrade(percentage) {
 }
 
 function MarksManagement() {
-  const [subject, setSubject] = useState(subjects[0]);
+  const [subjects, setSubjects] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [subjectId, setSubjectId] = useState("");
   const [exam, setExam] = useState(exams[0]);
   const [maxMarks, setMaxMarks] = useState("100");
   const [marks, setMarks] = useState({});
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const sessionKey = `marks-${subject}-${exam}`;
+  const loadMarks = useCallback(async (selectedSubjectId, selectedExam) => {
+    if (!selectedSubjectId || !selectedExam) {
+      setMarks({});
+      return;
+    }
+
+    try {
+      const res = await api.get("/api/marks", {
+        params: {
+          subject_id: Number(selectedSubjectId),
+          exam_type: selectedExam,
+        },
+      });
+      if (res.data.length > 0) {
+        const nextMarks = {};
+        res.data.forEach((m) => {
+          nextMarks[m.student_id] = String(m.obtained_marks);
+        });
+        setMarks(nextMarks);
+        setMaxMarks(String(res.data[0].total_marks));
+      } else {
+        setMarks({});
+        setMaxMarks("100");
+      }
+      setMessage("");
+    } catch (err) {
+      setMarks({});
+      setMessage(extractErrorMessage(err, "Unable to load saved marks."));
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function init() {
+      setLoading(true);
+      try {
+        const [subjectsRes, studentsRes] = await Promise.all([
+          api.get("/api/subjects"),
+          api.get("/api/students"),
+        ]);
+        if (!active) return;
+        setSubjects(subjectsRes.data);
+        setStudents(studentsRes.data);
+        if (subjectsRes.data.length > 0) {
+          const firstId = String(subjectsRes.data[0].id);
+          setSubjectId(firstId);
+          await loadMarks(firstId, exams[0]);
+        }
+      } catch (err) {
+        if (active) {
+          setMessage(extractErrorMessage(err, "Failed to load subjects."));
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    init();
+    return () => {
+      active = false;
+    };
+  }, [loadMarks]);
+
+  const selectedSubject = useMemo(
+    () => subjects.find((s) => String(s.id) === String(subjectId)) || null,
+    [subjects, subjectId]
+  );
+
+  const enrolledStudents = useMemo(() => {
+    if (!selectedSubject) return [];
+    return students.filter(
+      (s) =>
+        s.department_id === selectedSubject.department_id &&
+        s.semester === selectedSubject.semester
+    );
+  }, [selectedSubject, students]);
 
   const isValidMark = (value) => {
     return (
@@ -59,8 +132,8 @@ function MarksManagement() {
     );
   };
 
-  const validStudents = students.filter(
-    (student) => isValidMark(marks[student.id])
+  const validStudents = enrolledStudents.filter((student) =>
+    isValidMark(marks[student.id])
   );
 
   const getPercentage = (value) => {
@@ -74,92 +147,62 @@ function MarksManagement() {
   const average = validStudents.length
     ? (
         validStudents.reduce(
-          (sum, student) =>
-            sum + getPercentage(marks[student.id]),
+          (sum, student) => sum + getPercentage(marks[student.id]),
           0
         ) / validStudents.length
       ).toFixed(1)
     : "0.0";
 
   const passPercentage = validStudents.length
-    ? (
-        (passedStudents / validStudents.length) *
-        100
-      ).toFixed(1)
+    ? ((passedStudents / validStudents.length) * 100).toFixed(1)
     : "0.0";
-
-  // Update individual student marks
 
   const updateMarks = (studentId, value) => {
     setMarks((previous) => ({
       ...previous,
       [studentId]: value,
     }));
-
     setMessage("");
   };
 
-  // Load saved marks
-
-  const loadMarks = (selectedSubject, selectedExam) => {
-    try {
-      const key =
-        `marks-${selectedSubject}-${selectedExam}`;
-
-      const saved = localStorage.getItem(key);
-
-      if (saved) {
-        const data = JSON.parse(saved);
-
-        setMarks(data.marks);
-        setMaxMarks(data.maxMarks);
-      } else {
-        setMarks({});
-        setMaxMarks("100");
-      }
-
-      setMessage("");
-    } catch {
-      setMarks({});
-      setMaxMarks("100");
-      setMessage("Unable to load saved marks.");
+  const saveMarks = async () => {
+    if (!subjectId) {
+      setMessage("Please select a subject.");
+      return;
     }
-  };
 
-  // Save student marks
-
-  const saveMarks = () => {
-    if (
-      !Number.isFinite(Number(maxMarks)) ||
-      Number(maxMarks) <= 0
-    ) {
+    if (!Number.isFinite(Number(maxMarks)) || Number(maxMarks) <= 0) {
       setMessage("Enter valid maximum marks.");
       return;
     }
 
-    if (validStudents.length !== students.length) {
-      setMessage(
-        "Please enter valid marks for every student."
-      );
+    if (enrolledStudents.length === 0) {
+      setMessage("No students enrolled in this subject.");
       return;
     }
 
-    try {
-      localStorage.setItem(
-        sessionKey,
-        JSON.stringify({
-          subject,
-          exam,
-          maxMarks,
-          marks,
-        })
-      );
+    if (validStudents.length === 0) {
+      setMessage("Please enter valid marks for at least one student.");
+      return;
+    }
 
-      setMessage(
-        "Marks saved successfully on this device!"
-      );
-    } catch {
-      setMessage("Unable to save marks.");
+    setSaving(true);
+    setMessage("");
+    try {
+      await api.post("/api/marks/bulk", {
+        subject_id: Number(subjectId),
+        exam_type: exam,
+        total_marks: Number(maxMarks),
+        entries: validStudents.map((student) => ({
+          student_id: student.id,
+          obtained_marks: Number(marks[student.id]),
+        })),
+      });
+      setMessage("Marks saved successfully to database!");
+    } catch (err) {
+      setMessage(extractErrorMessage(err, "Unable to save marks."));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -167,7 +210,6 @@ function MarksManagement() {
     <div className="space-y-6">
 
       {/* Page Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           Marks Management
@@ -179,16 +221,15 @@ function MarksManagement() {
       </div>
 
       {/* Statistics Cards */}
-
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
 
         <StatCard
           title="Total Students"
-          value={students.length}
+          value={enrolledStudents.length}
           icon={Users}
           color="#7C5CC4"
           bgColor="#EDE7FA"
-          description="Students in demo class"
+          description="Enrolled in selected subject"
         />
 
         <StatCard
@@ -212,7 +253,6 @@ function MarksManagement() {
       </div>
 
       {/* Examination Selection */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <h2 className="text-lg font-semibold mb-5">
@@ -227,16 +267,16 @@ function MarksManagement() {
             </label>
 
             <select
-              value={subject}
+              value={subjectId}
               onChange={(e) => {
-                setSubject(e.target.value);
+                setSubjectId(e.target.value);
                 loadMarks(e.target.value, exam);
               }}
               className="w-full bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-3 text-sm"
             >
               {subjects.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+                <option key={item.id} value={item.id}>
+                  {item.subject_code} — {item.subject_name}
                 </option>
               ))}
             </select>
@@ -251,7 +291,7 @@ function MarksManagement() {
               value={exam}
               onChange={(e) => {
                 setExam(e.target.value);
-                loadMarks(subject, e.target.value);
+                loadMarks(subjectId, e.target.value);
               }}
               className="w-full bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-3 text-sm"
             >
@@ -283,16 +323,15 @@ function MarksManagement() {
         </div>
 
         <button
-          onClick={() => loadMarks(subject, exam)}
+          onClick={() => loadMarks(subjectId, exam)}
           className="mt-4 text-sm text-[#7C5CC4] font-medium cursor-pointer"
         >
-          Load Saved Marks
+          Reload Saved Marks
         </button>
 
       </div>
 
       {/* Student Marks Table */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <div className="flex justify-between items-center mb-6">
@@ -321,7 +360,7 @@ function MarksManagement() {
             <thead className="bg-[#F8F7FC] text-[#8B879D]">
 
               <tr>
-                <th className="p-4">Student ID</th>
+                <th className="p-4">Enrollment ID</th>
                 <th className="p-4">Student Name</th>
                 <th className="p-4">Marks Obtained</th>
                 <th className="p-4">Percentage</th>
@@ -333,13 +372,11 @@ function MarksManagement() {
 
             <tbody>
 
-              {students.map((student) => {
+              {enrolledStudents.map((student) => {
                 const value = marks[student.id] ?? "";
                 const valid = isValidMark(value);
 
-                const percentage = valid
-                  ? getPercentage(value)
-                  : null;
+                const percentage = valid ? getPercentage(value) : null;
 
                 return (
                   <tr
@@ -348,11 +385,11 @@ function MarksManagement() {
                   >
 
                     <td className="p-4">
-                      {student.id}
+                      {student.enrollment_number}
                     </td>
 
                     <td className="p-4 font-medium">
-                      {student.name}
+                      {student.full_name}
                     </td>
 
                     <td className="p-4">
@@ -365,10 +402,7 @@ function MarksManagement() {
                         placeholder="Enter marks"
                         value={value}
                         onChange={(e) =>
-                          updateMarks(
-                            student.id,
-                            e.target.value
-                          )
+                          updateMarks(student.id, e.target.value)
                         }
                         className={`w-28 rounded-lg border p-2 outline-none ${
                           value !== "" && !valid
@@ -380,15 +414,11 @@ function MarksManagement() {
                     </td>
 
                     <td className="p-4">
-                      {valid
-                        ? `${percentage.toFixed(1)}%`
-                        : "—"}
+                      {valid ? `${percentage.toFixed(1)}%` : "—"}
                     </td>
 
                     <td className="p-4 font-semibold text-[#7C5CC4]">
-                      {valid
-                        ? getGrade(percentage)
-                        : "—"}
+                      {valid ? getGrade(percentage) : "—"}
                     </td>
 
                     <td className="p-4">
@@ -401,15 +431,11 @@ function MarksManagement() {
                               : "bg-red-100 text-red-600"
                           }`}
                         >
-                          {percentage >= 40
-                            ? "Pass"
-                            : "Fail"}
+                          {percentage >= 40 ? "Pass" : "Fail"}
                         </span>
                       ) : (
                         <span className="text-xs text-[#8B879D]">
-                          {value === ""
-                            ? "Pending"
-                            : "Invalid"}
+                          {value === "" ? "Pending" : "Invalid"}
                         </span>
                       )}
 
@@ -423,10 +449,15 @@ function MarksManagement() {
 
           </table>
 
+          {!loading && enrolledStudents.length === 0 && (
+            <p className="text-center text-sm text-[#8B879D] py-8">
+              No enrolled students found for this subject.
+            </p>
+          )}
+
         </div>
 
         {/* Summary */}
-
         <div className="mt-6 bg-[#F8F7FC] rounded-xl p-4 flex flex-wrap justify-between gap-4 text-sm">
 
           <span className="text-green-600">
@@ -438,25 +469,25 @@ function MarksManagement() {
           </span>
 
           <span className="text-[#8B879D]">
-            Pending: {students.length - validStudents.length}
+            Pending: {enrolledStudents.length - validStudents.length}
           </span>
 
         </div>
 
         <p className="text-xs text-[#8B879D] mt-4">
-          Demo grading scheme: minimum passing score is 40%.
+          Minimum passing score is 40%. Saving marks updates student CGPA and academic risk automatically.
         </p>
 
         {/* Save Button */}
-
         <div className="flex justify-end mt-6">
 
           <button
             onClick={saveMarks}
-            className="flex items-center gap-2 bg-[#7C5CC4] text-white px-6 py-3 rounded-xl hover:bg-[#6949B0] cursor-pointer"
+            disabled={saving}
+            className="flex items-center gap-2 bg-[#7C5CC4] text-white px-6 py-3 rounded-xl hover:bg-[#6949B0] cursor-pointer disabled:opacity-60"
           >
             <Save size={18} />
-            Save Marks
+            {saving ? "Saving..." : "Save Marks"}
           </button>
 
         </div>

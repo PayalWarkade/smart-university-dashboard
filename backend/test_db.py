@@ -1,23 +1,18 @@
+from sqlalchemy import text
 
-from app.database import get_db_connection
+from app.database import SessionLocal
+from app.services.seed_service import create_tables
 
-try:
-    connection = get_db_connection()
 
-    print("Successfully connected to Supabase!")
+def main() -> None:
+    create_tables()
+    db = SessionLocal()
+    try:
+        result = db.execute(text("SELECT 1")).scalar()
+        print("Successfully connected to SQLite! Test result:", result)
+    finally:
+        db.close()
 
-    cursor = connection.cursor()
-    cursor.execute("SELECT 1;")
 
-    result = cursor.fetchone()
-    print("Database test result:", result)
-
-    cursor.close()
-    connection.close()
-
-    print("Database connection closed.")
-
-except Exception as e:
-    print("Database connection failed!")
-    print("Error:", e)
-
+if __name__ == "__main__":
+    main()

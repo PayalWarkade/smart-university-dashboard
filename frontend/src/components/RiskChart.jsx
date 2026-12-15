@@ -6,27 +6,20 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-const riskData = [
-  {
-    name: "Low Risk",
-    value: 900,
-    color: "#A78BFA",
-  },
-  {
-    name: "Medium Risk",
-    value: 302,
-    color: "#EBC47C",
-  },
-  {
-    name: "High Risk",
-    value: 48,
-    color: "#E69AAB",
-  },
-];
+const DEFAULT_COLORS = {
+  "Low Risk": "#A78BFA",
+  "Medium Risk": "#EBC47C",
+  "High Risk": "#E69AAB",
+};
 
-function RiskChart() {
-  const totalStudents = riskData.reduce(
-    (total, student) => total + student.value,
+function RiskChart({ data = [] }) {
+  const chartData = data.map((item) => ({
+    ...item,
+    color: item.color || DEFAULT_COLORS[item.name] || "#A78BFA",
+  }));
+
+  const totalStudents = chartData.reduce(
+    (total, student) => total + (student.value || 0),
     0
   );
 
@@ -52,7 +45,7 @@ function RiskChart() {
           <PieChart>
 
             <Pie
-              data={riskData}
+              data={chartData}
               dataKey="value"
               nameKey="name"
               cx="50%"
@@ -63,7 +56,7 @@ function RiskChart() {
               cornerRadius={5}
               stroke="none"
             >
-              {riskData.map((entry) => (
+              {chartData.map((entry) => (
                 <Cell
                   key={entry.name}
                   fill={entry.color}
@@ -100,7 +93,7 @@ function RiskChart() {
       {/* Custom Legend */}
       <div className="flex flex-wrap justify-center gap-5">
 
-        {riskData.map((item) => (
+        {chartData.map((item) => (
           <div
             key={item.name}
             className="flex items-center gap-2"
@@ -111,7 +104,7 @@ function RiskChart() {
             />
 
             <span className="text-xs text-[#77738B]">
-              {item.name}
+              {item.name} ({item.value})
             </span>
           </div>
         ))}

@@ -79,12 +79,14 @@ function Overview() {
       });
   }, []);
 
-  const currentDate = new Date().toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const [currentDate] = useState(() =>
+    new Date().toLocaleDateString("en-IN", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+  );
 
   return (
     <>
@@ -190,84 +192,6 @@ function App() {
         {/* Protected Dashboard Layout */}
 
         <Route
-  path="/marks-management"
-  element={
-    <ProtectedRoute allowedRoles={["admin", "faculty"]}>
-      <MarksManagement />
-    </ProtectedRoute>
-  }
-/>
-
-        <Route
-  path="/faculty/profile"
-  element={
-    <ProtectedRoute allowedRoles={["faculty"]}>
-      <FacultyProfile />
-    </ProtectedRoute>
-  }
-/>
-
-        <Route
-  path="/faculty-management"
-  element={
-    <ProtectedRoute allowedRoles={["admin"]}>
-      <Faculty />
-    </ProtectedRoute>
-  }
-/>
-        <Route
-  path="/student/profile"
-  element={
-    <ProtectedRoute allowedRoles={["student"]}>
-      <StudentProfile />
-    </ProtectedRoute>
-  }
-/>
-
-{/* Student Attendance */}
-
-<Route
-  path="/student/attendance"
-  element={
-    <ProtectedRoute allowedRoles={["student"]}>
-      <StudentAttendance />
-    </ProtectedRoute>
-  }
-/>
-
-{/* Student Academics */}
-
-<Route
-  path="/student/academics"
-  element={
-    <ProtectedRoute allowedRoles={["student"]}>
-      <StudentAcademics />
-    </ProtectedRoute>
-  }
-/>
-
-{/* Student Risk Analysis */}
-
-<Route
-  path="/student/risk"
-  element={
-    <ProtectedRoute allowedRoles={["student"]}>
-      <StudentRisk />
-    </ProtectedRoute>
-  }
-/>
-
-{/* Student Announcements */}
-
-<Route
-  path="/student/announcements"
-  element={
-    <ProtectedRoute allowedRoles={["student"]}>
-      <StudentAnnouncements />
-    </ProtectedRoute>
-  }
-/>
-        <Route
           element={
             <ProtectedRoute>
               <DashboardLayout />
@@ -301,6 +225,24 @@ function App() {
             }
           />
 
+          <Route
+            path="/faculty/profile"
+            element={
+              <ProtectedRoute allowedRoles={["faculty"]}>
+                <FacultyProfile />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/faculty-management"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Faculty />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Student Dashboard */}
 
           <Route
@@ -308,6 +250,59 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["student"]}>
                 <StudentDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/profile"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentProfile />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Attendance */}
+
+          <Route
+            path="/student/attendance"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentAttendance />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Academics */}
+
+          <Route
+            path="/student/academics"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentAcademics />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Risk Analysis */}
+
+          <Route
+            path="/student/risk"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentRisk />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Student Announcements */}
+
+          <Route
+            path="/student/announcements"
+            element={
+              <ProtectedRoute allowedRoles={["student"]}>
+                <StudentAnnouncements />
               </ProtectedRoute>
             }
           />
@@ -341,6 +336,17 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["admin", "faculty"]}>
                 <Academics />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Marks Management */}
+
+          <Route
+            path="/marks-management"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "faculty"]}>
+                <MarksManagement />
               </ProtectedRoute>
             }
           />

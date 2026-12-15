@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   CalendarDays,
@@ -9,38 +9,63 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
+import api, { extractErrorMessage } from "../services/api";
 
 function StudentAttendance() {
-  const subjects = [
-    { name: "Machine Learning", total: 20, attended: 16 },
-    { name: "Operating Systems", total: 20, attended: 13 },
-    { name: "Database Management", total: 20, attended: 17 },
-    { name: "Computer Networks", total: 20, attended: 11 },
-    { name: "Theory of Computation", total: 20, attended: 11 },
-  ];
-
-  const totalLectures = subjects.reduce(
-    (sum, subject) => sum + subject.total,
-    0
-  );
-
-  const attendedLectures = subjects.reduce(
-    (sum, subject) => sum + subject.attended,
-    0
-  );
-
-  const absentLectures = totalLectures - attendedLectures;
-
-  const percentage =
-    totalLectures > 0
-      ? (attendedLectures / totalLectures) * 100
-      : 0;
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Attendance calculator
-
-  const [total, setTotal] = useState(totalLectures);
-  const [attended, setAttended] = useState(attendedLectures);
+  const [total, setTotal] = useState(0);
+  const [attended, setAttended] = useState(0);
   const [target, setTarget] = useState(75);
+
+  useEffect(() => {
+    let active = true;
+    async function loadAttendance() {
+      setLoading(true);
+      try {
+        const res = await api.get("/api/attendance/me");
+        if (!active) return;
+        setOverview(res.data);
+        setTotal(res.data.total_classes);
+        setAttended(res.data.attended_classes);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load attendance."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAttendance();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+        Loading attendance records...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-2xl p-5 text-sm">
+        {error}
+      </div>
+    );
+  }
+
+  const subjects = overview?.subjects ?? [];
+  const totalLectures = overview?.total_classes ?? 0;
+  const attendedLectures = overview?.attended_classes ?? 0;
+  const absentLectures = overview?.absent_classes ?? 0;
+  const percentage = overview?.overall_percentage ?? 0;
 
   const valid =
     total !== "" &&
@@ -55,8 +80,7 @@ function StudentAttendance() {
     ? Math.max(
         0,
         Math.ceil(
-          (target * total - 100 * attended) /
-            (100 - target)
+          (target * Number(total) - 100 * Number(attended)) / (100 - target)
         )
       )
     : 0;
@@ -65,7 +89,6 @@ function StudentAttendance() {
     <div className="space-y-6">
 
       {/* Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           My Attendance
@@ -77,7 +100,6 @@ function StudentAttendance() {
       </div>
 
       {/* Statistics */}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
         <StatCard
@@ -95,7 +117,7 @@ function StudentAttendance() {
           icon={CalendarCheck}
           color="#16A34A"
           bgColor="#DCFCE7"
-          description="Present lectures"
+          description="Present & late lectures"
         />
 
         <StatCard
@@ -109,7 +131,7 @@ function StudentAttendance() {
 
         <StatCard
           title="Attendance"
-          value={`${percentage.toFixed(1)}%`}
+          value={`${Number(percentage).toFixed(1)}%`}
           icon={ChartPie}
           color={percentage >= 75 ? "#16A34A" : "#D97706"}
           bgColor={percentage >= 75 ? "#DCFCE7" : "#FEF3C7"}
@@ -119,7 +141,6 @@ function StudentAttendance() {
       </div>
 
       {/* Attendance Calculator */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <div className="flex items-center gap-3 mb-6">
@@ -188,7 +209,7 @@ function StudentAttendance() {
             <>
               <p className="text-sm text-[#625D73]">
                 Current attendance:{" "}
-                {((attended / total) * 100).toFixed(2)}%
+                {((Number(attended) / Number(total)) * 100).toFixed(2)}%
               </p>
 
               <h3 className="text-3xl font-bold text-[#7C5CC4] mt-2">
@@ -212,60 +233,60 @@ function StudentAttendance() {
       </div>
 
       {/* Subject-wise Attendance */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <h2 className="text-lg font-semibold mb-6">
           Subject-wise Attendance
         </h2>
 
-        {subjects.map((subject) => {
-          const attendance =
-            (subject.attended / subject.total) * 100;
+        {subjects.map((subject) => (
+          <div key={subject.subject_id} className="mb-6">
 
-          return (
-            <div key={subject.name} className="mb-6">
+            <div className="flex justify-between mb-2">
 
-              <div className="flex justify-between mb-2">
+              <div>
+                <h3 className="text-sm font-medium">
+                  {subject.subject_name} ({subject.subject_code})
+                </h3>
 
-                <div>
-                  <h3 className="text-sm font-medium">
-                    {subject.name}
-                  </h3>
-
-                  <p className="text-xs text-[#8B879D] mt-1">
-                    {subject.attended} of {subject.total} lectures
-                  </p>
-                </div>
-
-                <span
-                  className={`text-sm font-semibold ${
-                    attendance >= 75
-                      ? "text-green-600"
-                      : "text-red-500"
-                  }`}
-                >
-                  {attendance.toFixed(1)}%
-                </span>
-
+                <p className="text-xs text-[#8B879D] mt-1">
+                  {subject.attended_classes} of {subject.total_classes} lectures
+                </p>
               </div>
 
-              <div className="h-2.5 bg-[#F0EDF7] rounded-full">
-
-                <div
-                  className={`h-2.5 rounded-full transition-all ${
-                    attendance >= 75
-                      ? "bg-[#9274D1]"
-                      : "bg-red-400"
-                  }`}
-                  style={{ width: `${attendance}%` }}
-                />
-
-              </div>
+              <span
+                className={`text-sm font-semibold ${
+                  subject.percentage >= 75
+                    ? "text-green-600"
+                    : "text-red-500"
+                }`}
+              >
+                {Number(subject.percentage).toFixed(1)}%
+              </span>
 
             </div>
-          );
-        })}
+
+            <div className="h-2.5 bg-[#F0EDF7] rounded-full">
+
+              <div
+                className={`h-2.5 rounded-full transition-all ${
+                  subject.percentage >= 75
+                    ? "bg-[#9274D1]"
+                    : "bg-red-400"
+                }`}
+                style={{ width: `${subject.percentage}%` }}
+              />
+
+            </div>
+
+          </div>
+        ))}
+
+        {subjects.length === 0 && (
+          <p className="text-sm text-[#8B879D]">
+            No attendance records available yet.
+          </p>
+        )}
 
       </div>
 

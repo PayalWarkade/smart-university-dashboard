@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   Users,
@@ -10,116 +10,161 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
-import { students } from "../data/students";
-
-const subjects = [
-  "Machine Learning",
-  "Operating Systems",
-  "DBMS",
-  "Data Science",
-  "Computer Networks",
-  "Theory of Computation",
-];
+import api, { extractErrorMessage } from "../services/api";
 
 function getToday() {
   const now = new Date();
 
-  return `${now.getFullYear()}-${String(
-    now.getMonth() + 1
-  ).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 function Attendance() {
-  const [subject, setSubject] = useState(subjects[0]);
+  const [subjects, setSubjects] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [subjectId, setSubjectId] = useState("");
   const [date, setDate] = useState(getToday());
-  const [lecture, setLecture] = useState("1");
   const [search, setSearch] = useState("");
   const [attendance, setAttendance] = useState({});
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  // Generate a unique key for each attendance session
+  const loadSessionAttendance = useCallback(
+    async (selectedSubjectId, selectedDate) => {
+      if (!selectedSubjectId || !selectedDate) {
+        setAttendance({});
+        return;
+      }
 
-  const sessionKey =
-    `attendance-${date}-${subject}-${lecture}`;
+      try {
+        const res = await api.get("/api/attendance", {
+          params: {
+            subject_id: Number(selectedSubjectId),
+            date: selectedDate,
+          },
+        });
+        const map = {};
+        res.data.forEach((record) => {
+          map[record.student_id] = record.status;
+        });
+        setAttendance(map);
+      } catch (err) {
+        setMessage(
+          extractErrorMessage(err, "Unable to load attendance session.")
+        );
+      }
+    },
+    []
+  );
 
-  // Load previously saved attendance
+  useEffect(() => {
+    let active = true;
 
-  const loadAttendance = (
-    selectedDate,
-    selectedSubject,
-    selectedLecture
-  ) => {
-    const key =
-      `attendance-${selectedDate}-${selectedSubject}-${selectedLecture}`;
+    async function init() {
+      setLoading(true);
+      try {
+        const [subjectsRes, studentsRes] = await Promise.all([
+          api.get("/api/subjects"),
+          api.get("/api/students"),
+        ]);
+        if (!active) return;
 
-    try {
-      const saved = localStorage.getItem(key);
-
-      setAttendance(saved ? JSON.parse(saved) : {});
-    } catch {
-      setAttendance({});
+        setSubjects(subjectsRes.data);
+        setStudents(studentsRes.data);
+        if (subjectsRes.data.length > 0) {
+          const firstId = String(subjectsRes.data[0].id);
+          setSubjectId(firstId);
+          await loadSessionAttendance(firstId, date);
+        }
+      } catch (err) {
+        if (active) {
+          setMessage(
+            extractErrorMessage(err, "Failed to load subjects and students.")
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }
 
-    setMessage("");
-  };
+    init();
+    return () => {
+      active = false;
+    };
+  }, [date, loadSessionAttendance]);
 
-  // Calculate attendance statistics
+  const selectedSubject = useMemo(
+    () => subjects.find((s) => String(s.id) === String(subjectId)) || null,
+    [subjects, subjectId]
+  );
 
-  const totalStudents = students.length;
+  const enrolledStudents = useMemo(() => {
+    if (!selectedSubject) return [];
+    return students.filter(
+      (s) =>
+        s.department_id === selectedSubject.department_id &&
+        s.semester === selectedSubject.semester
+    );
+  }, [selectedSubject, students]);
 
-  const presentCount = students.filter(
-    (student) => attendance[student.id] === "Present"
+  const totalStudents = enrolledStudents.length;
+
+  const presentCount = enrolledStudents.filter(
+    (student) =>
+      attendance[student.id] === "present" ||
+      attendance[student.id] === "late"
   ).length;
 
-  const absentCount = students.filter(
-    (student) => attendance[student.id] === "Absent"
+  const absentCount = enrolledStudents.filter(
+    (student) => attendance[student.id] === "absent"
   ).length;
 
-  const unmarkedCount =
-    totalStudents - presentCount - absentCount;
+  const unmarkedCount = totalStudents - presentCount - absentCount;
 
   const percentage = totalStudents
     ? ((presentCount / totalStudents) * 100).toFixed(1)
     : "0.0";
-
-  // Mark individual student
 
   const markAttendance = (studentId, status) => {
     setAttendance((previous) => ({
       ...previous,
       [studentId]: status,
     }));
-
     setMessage("");
   };
-
-  // Mark all students present
 
   const markAllPresent = () => {
     const updated = {};
-
-    students.forEach((student) => {
-      updated[student.id] = "Present";
+    enrolledStudents.forEach((student) => {
+      updated[student.id] = "present";
     });
-
     setAttendance(updated);
     setMessage("");
   };
-
-  // Reset attendance
 
   const resetAttendance = () => {
     setAttendance({});
     setMessage("");
   };
 
-  // Save attendance locally
+  const saveAttendance = async () => {
+    if (!subjectId) {
+      setMessage("Please select a subject.");
+      return;
+    }
 
-  const saveAttendance = () => {
     if (!date || date > getToday()) {
       setMessage("Please select a valid attendance date.");
+      return;
+    }
+
+    if (enrolledStudents.length === 0) {
+      setMessage("No enrolled students found for this subject.");
       return;
     }
 
@@ -128,34 +173,43 @@ function Attendance() {
       return;
     }
 
+    setSaving(true);
+    setMessage("");
     try {
-      localStorage.setItem(
-        sessionKey,
-        JSON.stringify(attendance)
-      );
-
-      setMessage("Attendance saved successfully on this device!");
-    } catch {
-      setMessage("Unable to save attendance.");
+      await api.post("/api/attendance/bulk", {
+        subject_id: Number(subjectId),
+        date,
+        records: enrolledStudents.map((student) => ({
+          student_id: student.id,
+          status: attendance[student.id],
+        })),
+      });
+      setMessage("Attendance saved successfully!");
+    } catch (err) {
+      setMessage(extractErrorMessage(err, "Unable to save attendance."));
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Search students
-
-  const filteredStudents = students.filter((student) => {
+  const filteredStudents = enrolledStudents.filter((student) => {
     const query = search.toLowerCase().trim();
 
     return (
-      student.name.toLowerCase().includes(query) ||
-      String(student.id).toLowerCase().includes(query)
+      student.full_name.toLowerCase().includes(query) ||
+      student.enrollment_number.toLowerCase().includes(query)
     );
   });
+
+  const statusLabel = (value) => {
+    if (!value) return "Not Marked";
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  };
 
   return (
     <div className="space-y-6">
 
       {/* Page Heading */}
-
       <div>
         <h1 className="text-3xl font-bold text-[#242238]">
           Attendance Management
@@ -167,7 +221,6 @@ function Attendance() {
       </div>
 
       {/* Statistics Cards */}
-
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
 
         <StatCard
@@ -176,16 +229,16 @@ function Attendance() {
           icon={Users}
           color="#7C5CC4"
           bgColor="#EDE7FA"
-          description="Students in demo class"
+          description="Enrolled in selected subject"
         />
 
         <StatCard
-          title="Present"
+          title="Present / Late"
           value={presentCount}
           icon={CalendarCheck}
           color="#16A34A"
           bgColor="#DCFCE7"
-          description="Marked present"
+          description="Marked present or late"
         />
 
         <StatCard
@@ -200,14 +253,13 @@ function Attendance() {
       </div>
 
       {/* Attendance Session Selection */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <h2 className="text-lg font-semibold mb-5">
           Attendance Session
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
           <div>
             <label className="block text-sm mb-2">
@@ -215,21 +267,17 @@ function Attendance() {
             </label>
 
             <select
-              value={subject}
+              value={subjectId}
               onChange={(e) => {
-                setSubject(e.target.value);
-
-                loadAttendance(
-                  date,
-                  e.target.value,
-                  lecture
-                );
+                setSubjectId(e.target.value);
+                setMessage("");
+                loadSessionAttendance(e.target.value, date);
               }}
               className="w-full bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-3 text-sm"
             >
               {subjects.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+                <option key={item.id} value={item.id}>
+                  {item.subject_code} — {item.subject_name} ({item.department_code})
                 </option>
               ))}
             </select>
@@ -246,58 +294,25 @@ function Attendance() {
               max={getToday()}
               onChange={(e) => {
                 setDate(e.target.value);
-
-                loadAttendance(
-                  e.target.value,
-                  subject,
-                  lecture
-                );
+                setMessage("");
+                loadSessionAttendance(subjectId, e.target.value);
               }}
               className="w-full bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-3 text-sm"
             />
           </div>
 
-          <div>
-            <label className="block text-sm mb-2">
-              Lecture Number
-            </label>
-
-            <select
-              value={lecture}
-              onChange={(e) => {
-                setLecture(e.target.value);
-
-                loadAttendance(
-                  date,
-                  subject,
-                  e.target.value
-                );
-              }}
-              className="w-full bg-[#F8F7FC] border border-[#EEEAF5] rounded-xl p-3 text-sm"
-            >
-              {Array.from({ length: 8 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  Lecture {i + 1}
-                </option>
-              ))}
-            </select>
-          </div>
-
         </div>
 
         <button
-          onClick={() =>
-            loadAttendance(date, subject, lecture)
-          }
+          onClick={() => loadSessionAttendance(subjectId, date)}
           className="mt-4 text-sm text-[#7C5CC4] font-medium cursor-pointer"
         >
-          Load Saved Attendance
+          Reload Saved Attendance
         </button>
 
       </div>
 
       {/* Student Attendance Table */}
-
       <div className="bg-white border border-[#EEEAF5] rounded-2xl p-6">
 
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -328,7 +343,6 @@ function Attendance() {
         </div>
 
         {/* Search Bar */}
-
         <div className="flex items-center gap-3 bg-[#F8F7FC] rounded-xl p-3 mb-5">
 
           <Search
@@ -353,7 +367,7 @@ function Attendance() {
             <thead className="bg-[#F8F7FC] text-[#8B879D]">
 
               <tr>
-                <th className="p-4">Student ID</th>
+                <th className="p-4">Enrollment ID</th>
                 <th className="p-4">Student Name</th>
                 <th className="p-4">Status</th>
                 <th className="p-4">Mark Attendance</th>
@@ -371,25 +385,27 @@ function Attendance() {
                 >
 
                   <td className="p-4">
-                    {student.id}
+                    {student.enrollment_number}
                   </td>
 
                   <td className="p-4 font-medium">
-                    {student.name}
+                    {student.full_name}
                   </td>
 
                   <td className="p-4">
 
                     <span
                       className={`text-xs font-medium ${
-                        attendance[student.id] === "Present"
+                        attendance[student.id] === "present"
                           ? "text-green-600"
-                          : attendance[student.id] === "Absent"
+                          : attendance[student.id] === "late"
+                          ? "text-amber-600"
+                          : attendance[student.id] === "absent"
                           ? "text-red-500"
                           : "text-[#8B879D]"
                       }`}
                     >
-                      {attendance[student.id] || "Not Marked"}
+                      {statusLabel(attendance[student.id])}
                     </span>
 
                   </td>
@@ -400,10 +416,10 @@ function Attendance() {
 
                       <button
                         onClick={() =>
-                          markAttendance(student.id, "Present")
+                          markAttendance(student.id, "present")
                         }
                         className={`px-4 py-2 rounded-lg text-xs cursor-pointer ${
-                          attendance[student.id] === "Present"
+                          attendance[student.id] === "present"
                             ? "bg-green-100 text-green-700"
                             : "bg-gray-100 text-gray-500"
                         }`}
@@ -413,10 +429,23 @@ function Attendance() {
 
                       <button
                         onClick={() =>
-                          markAttendance(student.id, "Absent")
+                          markAttendance(student.id, "late")
                         }
                         className={`px-4 py-2 rounded-lg text-xs cursor-pointer ${
-                          attendance[student.id] === "Absent"
+                          attendance[student.id] === "late"
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-gray-100 text-gray-500"
+                        }`}
+                      >
+                        Late
+                      </button>
+
+                      <button
+                        onClick={() =>
+                          markAttendance(student.id, "absent")
+                        }
+                        className={`px-4 py-2 rounded-lg text-xs cursor-pointer ${
+                          attendance[student.id] === "absent"
                             ? "bg-red-100 text-red-700"
                             : "bg-gray-100 text-gray-500"
                         }`}
@@ -436,20 +465,19 @@ function Attendance() {
 
           </table>
 
-          {filteredStudents.length === 0 && (
+          {!loading && filteredStudents.length === 0 && (
             <p className="text-center text-sm text-[#8B879D] py-8">
-              No students found.
+              No students found for this subject.
             </p>
           )}
 
         </div>
 
         {/* Attendance Summary */}
-
         <div className="mt-6 bg-[#F8F7FC] rounded-xl p-4 flex flex-wrap gap-5 justify-between">
 
           <p className="text-sm text-green-600">
-            Present: {presentCount}
+            Present / Late: {presentCount}
           </p>
 
           <p className="text-sm text-red-500">
@@ -467,15 +495,15 @@ function Attendance() {
         </div>
 
         {/* Save Button */}
-
         <div className="flex justify-end mt-6">
 
           <button
             onClick={saveAttendance}
-            className="flex items-center gap-2 bg-[#7C5CC4] text-white px-6 py-3 rounded-xl hover:bg-[#6949B0] cursor-pointer"
+            disabled={saving}
+            className="flex items-center gap-2 bg-[#7C5CC4] text-white px-6 py-3 rounded-xl hover:bg-[#6949B0] cursor-pointer disabled:opacity-60"
           >
             <Save size={18} />
-            Save Attendance
+            {saving ? "Saving..." : "Save Attendance"}
           </button>
 
         </div>

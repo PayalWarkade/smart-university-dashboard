@@ -8,28 +8,6 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { students } from "../data/students";
-
-const departments = [
-  ...new Set(students.map((student) => student.department)),
-];
-
-const departmentData = departments.map((department) => {
-  const departmentStudents = students.filter(
-    (student) => student.department === department
-  );
-
-  const average =
-    departmentStudents.reduce(
-      (total, student) => total + student.cgpa,
-      0
-    ) / departmentStudents.length;
-
-  return {
-    department,
-    cgpa: Number(average.toFixed(2)),
-  };
-});
 
 const colors = [
   "#7C5CC4",
@@ -40,7 +18,7 @@ const colors = [
   "#DED2F7",
 ];
 
-function DepartmentChart() {
+function DepartmentChart({ data = [] }) {
   return (
     <div className="bg-white border border-[#EEEAF5]
                     rounded-2xl p-6">
@@ -68,57 +46,61 @@ function DepartmentChart() {
 
       {/* Bar Chart */}
       <div className="w-full h-[300px]">
+        {data.length === 0 ? (
+          <div className="h-full flex items-center justify-center text-sm text-[#8B879D]">
+            No department performance data available yet.
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
 
-        <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data}>
 
-          <BarChart data={departmentData}>
+              <CartesianGrid
+                strokeDasharray="4 4"
+                vertical={false}
+                stroke="#EEEAF5"
+              />
 
-            <CartesianGrid
-              strokeDasharray="4 4"
-              vertical={false}
-              stroke="#EEEAF5"
-            />
+              <XAxis
+                dataKey="department"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "#8B879D", fontSize: 12 }}
+              />
 
-            <XAxis
-              dataKey="department"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "#8B879D", fontSize: 12 }}
-            />
+              <YAxis
+                domain={[0, 10]}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "#8B879D", fontSize: 12 }}
+              />
 
-            <YAxis
-              domain={[0, 10]}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "#8B879D", fontSize: 12 }}
-            />
+              <Tooltip
+                cursor={{ fill: "#F8F7FC" }}
+                formatter={(value) => [value, "Average CGPA"]}
+                contentStyle={{
+                  borderRadius: "12px",
+                  border: "1px solid #EEEAF5",
+                }}
+              />
 
-            <Tooltip
-              cursor={{ fill: "#F8F7FC" }}
-              formatter={(value) => [value, "Average CGPA"]}
-              contentStyle={{
-                borderRadius: "12px",
-                border: "1px solid #EEEAF5",
-              }}
-            />
+              <Bar
+                dataKey="cgpa"
+                radius={[8, 8, 0, 0]}
+                maxBarSize={55}
+              >
+                {data.map((entry, index) => (
+                  <Cell
+                    key={entry.department}
+                    fill={colors[index % colors.length]}
+                  />
+                ))}
+              </Bar>
 
-            <Bar
-              dataKey="cgpa"
-              radius={[8, 8, 0, 0]}
-              maxBarSize={55}
-            >
-              {departmentData.map((entry, index) => (
-                <Cell
-                  key={entry.department}
-                  fill={colors[index % colors.length]}
-                />
-              ))}
-            </Bar>
+            </BarChart>
 
-          </BarChart>
-
-        </ResponsiveContainer>
-
+          </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

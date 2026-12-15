@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   GraduationCap,
   CalendarCheck,
@@ -8,8 +9,56 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
+import { useAuth } from "../context/AuthContext";
+import api, { extractErrorMessage } from "../services/api";
 
 function StudentDashboard() {
+  const { profile } = useAuth();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadDashboard() {
+      setLoading(true);
+      try {
+        const res = await api.get("/api/analytics/student-dashboard");
+        if (active) setData(res.data);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load student dashboard."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+        Loading student dashboard...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-2xl p-5 text-sm">
+        {error}
+      </div>
+    );
+  }
+
+  const subjectAttendance = data?.subject_attendance ?? [];
+  const notices = data?.recent_announcements ?? [];
+  const riskLevel = data?.risk_level ?? "Low";
+
   return (
     <div className="space-y-6">
 
@@ -20,7 +69,7 @@ function StudentDashboard() {
         </p>
 
         <h1 className="text-3xl font-bold text-[#242238] mt-2">
-          Welcome, Student!
+          Welcome, {profile?.full_name || "Student"}!
         </h1>
 
         <p className="text-[#8B879D] mt-2">
@@ -34,7 +83,7 @@ function StudentDashboard() {
 
         <StatCard
           title="My Attendance"
-          value="85%"
+          value={`${data?.attendance_percentage ?? 0}%`}
           icon={CalendarCheck}
           color="#7C5CC4"
           bgColor="#EDE7FA"
@@ -43,7 +92,7 @@ function StudentDashboard() {
 
         <StatCard
           title="Current CGPA"
-          value="8.2"
+          value={Number(data?.cgpa ?? 0).toFixed(2)}
           icon={GraduationCap}
           color="#16A34A"
           bgColor="#DCFCE7"
@@ -52,7 +101,7 @@ function StudentDashboard() {
 
         <StatCard
           title="Enrolled Subjects"
-          value="6"
+          value={data?.enrolled_subjects_count ?? 0}
           icon={BookOpen}
           color="#2563EB"
           bgColor="#DBEAFE"
@@ -61,11 +110,23 @@ function StudentDashboard() {
 
         <StatCard
           title="Academic Risk"
-          value="Low"
+          value={riskLevel}
           icon={ShieldCheck}
-          color="#16A34A"
-          bgColor="#DCFCE7"
-          description="Sample risk status"
+          color={
+            riskLevel === "High"
+              ? "#DC2626"
+              : riskLevel === "Medium"
+              ? "#D97706"
+              : "#16A34A"
+          }
+          bgColor={
+            riskLevel === "High"
+              ? "#FEE2E2"
+              : riskLevel === "Medium"
+              ? "#FEF3C7"
+              : "#DCFCE7"
+          }
+          description="Current risk status"
         />
 
       </div>
@@ -83,19 +144,12 @@ function StudentDashboard() {
             </h2>
           </div>
 
-          {[
-            { name: "Machine Learning", attendance: 88 },
-            { name: "Database Management", attendance: 92 },
-            { name: "Operating Systems", attendance: 76 },
-            { name: "Computer Networks", attendance: 84 },
-            { name: "Data Structures", attendance: 90 },
-            { name: "Theory of Computation", attendance: 80 },
-          ].map((subject) => (
+          {subjectAttendance.map((subject) => (
 
-            <div key={subject.name} className="mb-5">
+            <div key={subject.subject_id} className="mb-5">
 
               <div className="flex justify-between text-sm mb-2">
-                <span>{subject.name}</span>
+                <span>{subject.subject_name}</span>
                 <span className="font-semibold">
                   {subject.attendance}%
                 </span>
@@ -114,6 +168,12 @@ function StudentDashboard() {
             </div>
           ))}
 
+          {subjectAttendance.length === 0 && (
+            <p className="text-sm text-[#8B879D]">
+              No subject attendance records yet.
+            </p>
+          )}
+
         </div>
 
         {/* Announcements */}
@@ -127,23 +187,10 @@ function StudentDashboard() {
             </h2>
           </div>
 
-          {[
-            {
-              title: "Mid Semester Examination",
-              description: "Check the examination schedule.",
-            },
-            {
-              title: "Assignment Submission",
-              description: "Submit assignments before the deadline.",
-            },
-            {
-              title: "University Workshop",
-              description: "Registration is now open.",
-            },
-          ].map((notice) => (
+          {notices.map((notice) => (
 
             <div
-              key={notice.title}
+              key={notice.id}
               className="bg-[#F8F7FC] rounded-xl p-4 mb-4"
             >
               <h3 className="font-semibold text-[#242238]">
@@ -156,6 +203,12 @@ function StudentDashboard() {
             </div>
 
           ))}
+
+          {notices.length === 0 && (
+            <p className="text-sm text-[#8B879D]">
+              No recent announcements.
+            </p>
+          )}
 
         </div>
 

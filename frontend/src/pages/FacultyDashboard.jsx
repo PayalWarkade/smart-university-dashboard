@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Users,
   BookOpen,
@@ -10,61 +11,59 @@ import {
 
 import { Link } from "react-router-dom";
 import StatCard from "../components/StatCard";
+import { useAuth } from "../context/AuthContext";
+import api, { extractErrorMessage } from "../services/api";
 
 function FacultyDashboard() {
-  const subjects = [
-    {
-      name: "Machine Learning",
-      semester: "5th Semester",
-      section: "A",
-      students: 60,
-      attendance: 86,
-    },
-    {
-      name: "Database Management",
-      semester: "3rd Semester",
-      section: "B",
-      students: 55,
-      attendance: 82,
-    },
-    {
-      name: "Data Structures",
-      semester: "3rd Semester",
-      section: "A",
-      students: 65,
-      attendance: 89,
-    },
-  ];
+  const { profile } = useAuth();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const atRiskStudents = [
-    {
-      id: "ST001",
-      name: "Rohan Sharma",
-      attendance: 58,
-      cgpa: 5.8,
-      risk: "High",
-    },
-    {
-      id: "ST002",
-      name: "Ananya Verma",
-      attendance: 68,
-      cgpa: 6.4,
-      risk: "Medium",
-    },
-    {
-      id: "ST003",
-      name: "Aditya Patel",
-      attendance: 52,
-      cgpa: 5.2,
-      risk: "High",
-    },
-  ];
+  useEffect(() => {
+    let active = true;
+    async function loadDashboard() {
+      setLoading(true);
+      try {
+        const res = await api.get("/api/analytics/faculty-dashboard");
+        if (active) setData(res.data);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load faculty dashboard."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+        Loading faculty portal...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-2xl p-5 text-sm">
+        {error}
+      </div>
+    );
+  }
+
+  const subjects = data?.subjects ?? [];
+  const atRiskStudents = data?.at_risk_students ?? [];
 
   return (
     <div className="space-y-6">
 
       {/* Welcome Section */}
-
       <div className="bg-[#EDE7FA] rounded-2xl p-7">
 
         <p className="text-[#7C5CC4] text-sm font-medium">
@@ -72,7 +71,7 @@ function FacultyDashboard() {
         </p>
 
         <h1 className="text-3xl font-bold text-[#242238] mt-2">
-          Welcome, Faculty!
+          Welcome, {profile?.full_name || "Faculty"}!
         </h1>
 
         <p className="text-[#8B879D] mt-2">
@@ -83,12 +82,11 @@ function FacultyDashboard() {
       </div>
 
       {/* Statistics */}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
         <StatCard
           title="Assigned Students"
-          value="180"
+          value={data?.assigned_students_count ?? 0}
           icon={Users}
           color="#7C5CC4"
           bgColor="#EDE7FA"
@@ -97,7 +95,7 @@ function FacultyDashboard() {
 
         <StatCard
           title="Assigned Subjects"
-          value="3"
+          value={data?.assigned_subjects_count ?? 0}
           icon={BookOpen}
           color="#2563EB"
           bgColor="#DBEAFE"
@@ -106,7 +104,7 @@ function FacultyDashboard() {
 
         <StatCard
           title="Average Attendance"
-          value="85.7%"
+          value={`${data?.average_attendance ?? 0}%`}
           icon={CalendarCheck}
           color="#16A34A"
           bgColor="#DCFCE7"
@@ -115,7 +113,7 @@ function FacultyDashboard() {
 
         <StatCard
           title="At-Risk Students"
-          value="3"
+          value={data?.at_risk_count ?? 0}
           icon={AlertTriangle}
           color="#DC2626"
           bgColor="#FEE2E2"
@@ -125,7 +123,6 @@ function FacultyDashboard() {
       </div>
 
       {/* Quick Actions */}
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
         {[
@@ -137,9 +134,9 @@ function FacultyDashboard() {
           },
           {
             title: "Update Marks",
-            description: "Manage academic records",
+            description: "Enter and manage student marks",
             icon: ClipboardList,
-            path: "/academics",
+            path: "/marks-management",
           },
           {
             title: "Risk Analysis",
@@ -188,7 +185,6 @@ function FacultyDashboard() {
       </div>
 
       {/* Assigned Subjects */}
-
       <div className="bg-white rounded-2xl border border-[#EEEAF5] p-6">
 
         <div className="flex items-center gap-3 mb-6">
@@ -206,23 +202,23 @@ function FacultyDashboard() {
           {subjects.map((subject) => (
 
             <div
-              key={subject.name}
+              key={subject.id}
               className="bg-[#F8F7FC] rounded-xl p-5"
             >
 
               <h3 className="font-semibold text-[#242238]">
-                {subject.name}
+                {subject.subject_name}
               </h3>
 
               <p className="text-sm text-[#8B879D] mt-1">
-                {subject.semester} | Section {subject.section}
+                {subject.subject_code} | Semester {subject.semester} ({subject.department_code})
               </p>
 
               <div className="flex items-center gap-2 mt-4 text-sm">
 
                 <Users size={16} className="text-[#7C5CC4]" />
 
-                {subject.students} Students
+                {subject.enrolled_students_count} Students
 
               </div>
 
@@ -231,7 +227,7 @@ function FacultyDashboard() {
                 <span>Average Attendance</span>
 
                 <span className="font-semibold">
-                  {subject.attendance}%
+                  {subject.average_attendance}%
                 </span>
 
               </div>
@@ -241,7 +237,7 @@ function FacultyDashboard() {
                 <div
                   className="h-2 bg-[#9274D1] rounded-full"
                   style={{
-                    width: `${subject.attendance}%`,
+                    width: `${subject.average_attendance}%`,
                   }}
                 />
 
@@ -251,12 +247,17 @@ function FacultyDashboard() {
 
           ))}
 
+          {subjects.length === 0 && (
+            <p className="text-sm text-[#8B879D]">
+              No subjects assigned yet.
+            </p>
+          )}
+
         </div>
 
       </div>
 
       {/* At-Risk Students */}
-
       <div className="bg-white rounded-2xl border border-[#EEEAF5] p-6">
 
         <div className="flex items-center gap-3 mb-6">
@@ -276,7 +277,7 @@ function FacultyDashboard() {
             <thead className="bg-[#F8F7FC] text-[#8B879D]">
 
               <tr>
-                <th className="p-4">Student ID</th>
+                <th className="p-4">Enrollment ID</th>
                 <th className="p-4">Name</th>
                 <th className="p-4">Attendance</th>
                 <th className="p-4">CGPA</th>
@@ -294,28 +295,28 @@ function FacultyDashboard() {
                   className="border-b border-[#EEEAF5]"
                 >
 
-                  <td className="p-4">{student.id}</td>
+                  <td className="p-4">{student.enrollment_number}</td>
 
                   <td className="p-4 font-medium">
-                    {student.name}
+                    {student.full_name}
                   </td>
 
                   <td className="p-4">
-                    {student.attendance}%
+                    {student.attendance_percentage}%
                   </td>
 
-                  <td className="p-4">{student.cgpa}</td>
+                  <td className="p-4">{Number(student.cgpa).toFixed(2)}</td>
 
                   <td className="p-4">
 
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        student.risk === "High"
+                        student.risk_level === "High"
                           ? "bg-red-100 text-red-600"
                           : "bg-yellow-100 text-yellow-700"
                       }`}
                     >
-                      {student.risk}
+                      {student.risk_level}
                     </span>
 
                   </td>
@@ -323,6 +324,14 @@ function FacultyDashboard() {
                 </tr>
 
               ))}
+
+              {atRiskStudents.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-[#8B879D]">
+                    No at-risk students in your assigned classes.
+                  </td>
+                </tr>
+              )}
 
             </tbody>
 

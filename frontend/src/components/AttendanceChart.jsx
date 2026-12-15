@@ -8,16 +8,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-const attendanceData = [
-  { month: "Jul", attendance: 78 },
-  { month: "Aug", attendance: 82 },
-  { month: "Sep", attendance: 75 },
-  { month: "Oct", attendance: 88 },
-  { month: "Nov", attendance: 86 },
-  { month: "Dec", attendance: 91 },
-];
-
-function AttendanceChart() {
+function AttendanceChart({ data = [] }) {
   return (
     <div className="bg-white border border-[#EEEAF5]
                     rounded-2xl p-6 min-w-0">
@@ -35,75 +26,81 @@ function AttendanceChart() {
 
       {/* Chart */}
       <div className="w-full h-[280px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={attendanceData}>
+        {data.length === 0 ? (
+          <div className="h-full flex items-center justify-center text-sm text-[#8B879D]">
+            No attendance trend data recorded yet.
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data}>
 
-            {/* Gradient */}
-            <defs>
-              <linearGradient
-                id="attendanceGradient"
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop
-                  offset="5%"
-                  stopColor="#A78BFA"
-                  stopOpacity={0.4}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="#A78BFA"
-                  stopOpacity={0.02}
-                />
-              </linearGradient>
-            </defs>
+              {/* Gradient */}
+              <defs>
+                <linearGradient
+                  id="attendanceGradient"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="5%"
+                    stopColor="#A78BFA"
+                    stopOpacity={0.4}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="#A78BFA"
+                    stopOpacity={0.02}
+                  />
+                </linearGradient>
+              </defs>
 
-            <CartesianGrid
-              strokeDasharray="4 4"
-              vertical={false}
-              stroke="#EEEAF5"
-            />
+              <CartesianGrid
+                strokeDasharray="4 4"
+                vertical={false}
+                stroke="#EEEAF5"
+              />
 
-            <XAxis
-              dataKey="month"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "#8B879D", fontSize: 12 }}
-            />
+              <XAxis
+                dataKey="month"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "#8B879D", fontSize: 12 }}
+              />
 
-            <YAxis
-              domain={[0, 100]}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(value) => `${value}%`}
-              tick={{ fill: "#8B879D", fontSize: 12 }}
-            />
+              <YAxis
+                domain={[0, 100]}
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={(value) => `${value}%`}
+                tick={{ fill: "#8B879D", fontSize: 12 }}
+              />
 
-            <Tooltip
-              formatter={(value) => [
-                `${value}%`,
-                "Attendance",
-              ]}
-              contentStyle={{
-                borderRadius: "12px",
-                border: "1px solid #EEEAF5",
-                backgroundColor: "#FFFFFF",
-              }}
-            />
+              <Tooltip
+                formatter={(value) => [
+                  `${value}%`,
+                  "Attendance",
+                ]}
+                contentStyle={{
+                  borderRadius: "12px",
+                  border: "1px solid #EEEAF5",
+                  backgroundColor: "#FFFFFF",
+                }}
+              />
 
-            <Area
-              type="monotone"
-              dataKey="attendance"
-              stroke="#7C5CC4"
-              strokeWidth={3}
-              fill="url(#attendanceGradient)"
-              activeDot={{ r: 6 }}
-            />
+              <Area
+                type="monotone"
+                dataKey="attendance"
+                stroke="#7C5CC4"
+                strokeWidth={3}
+                fill="url(#attendanceGradient)"
+                activeDot={{ r: 6 }}
+              />
 
-          </AreaChart>
-        </ResponsiveContainer>
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
       </div>
 
     </div>

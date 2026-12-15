@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   Megaphone,
@@ -12,42 +12,14 @@ import {
 } from "lucide-react";
 
 import StatCard from "../components/StatCard";
-
-const initialAnnouncements = [
-  {
-    id: "1",
-    title: "End Semester Examination Schedule",
-    description:
-      "The examination schedule will be released shortly. Students are advised to prepare accordingly.",
-    category: "Examination",
-    priority: "Important",
-    date: "2026-12-10",
-  },
-  {
-    id: "2",
-    title: "Campus Placement Training",
-    description:
-      "Placement preparation sessions will be conducted for third-year students.",
-    category: "Placement",
-    priority: "Normal",
-    date: "2026-12-09",
-  },
-  {
-    id: "3",
-    title: "University Technical Fest",
-    description:
-      "Registrations for the upcoming university technical fest are now open.",
-    category: "Event",
-    priority: "Normal",
-    date: "2026-12-08",
-  },
-];
+import api, { extractErrorMessage } from "../services/api";
 
 const initialForm = {
   title: "",
   description: "",
   category: "General",
   priority: "Normal",
+  target_role: "all",
 };
 
 const categories = [
@@ -75,35 +47,46 @@ const categoryIcons = {
 };
 
 function Announcements() {
-  const [announcements, setAnnouncements] = useState(() => {
-    try {
-      const saved = localStorage.getItem(
-        "university-announcements"
-      );
-
-      const parsed = saved ? JSON.parse(saved) : null;
-
-      return Array.isArray(parsed)
-        ? parsed
-        : initialAnnouncements;
-    } catch {
-      return initialAnnouncements;
-    }
-  });
-
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [category, setCategory] = useState("All");
   const [formData, setFormData] = useState(initialForm);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Save announcements to local storage
+  const loadAnnouncements = useCallback(async () => {
+    try {
+      const res = await api.get("/api/announcements");
+      setAnnouncements(res.data);
+      setError("");
+    } catch (err) {
+      setError(extractErrorMessage(err, "Failed to load announcements."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    localStorage.setItem(
-      "university-announcements",
-      JSON.stringify(announcements)
-    );
-  }, [announcements]);
+    let active = true;
+    api
+      .get("/api/announcements")
+      .then((res) => {
+        if (active) setAnnouncements(res.data);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load announcements."));
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  // Handle input changes
   const handleChange = (e) => {
     setFormData((previous) => ({
       ...previous,
@@ -111,56 +94,53 @@ function Announcements() {
     }));
   };
 
-  // Create announcement
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (
-      !formData.title.trim() ||
-      !formData.description.trim()
-    ) {
+    if (!formData.title.trim() || !formData.description.trim()) {
       return;
     }
 
-    const newAnnouncement = {
-      ...formData,
-      title: formData.title.trim(),
-      description: formData.description.trim(),
-      id: crypto.randomUUID(),
-      date: new Date().toLocaleDateString("en-CA"),
-    };
-
-    setAnnouncements((previous) => [
-      newAnnouncement,
-      ...previous,
-    ]);
-
-    setFormData(initialForm);
-    setCategory("All");
-    setShowForm(false);
-  };
-
-  // Delete announcement
-  const handleDelete = (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this announcement?"
-    );
-
-    if (confirmed) {
-      setAnnouncements((previous) =>
-        previous.filter((item) => item.id !== id)
-      );
+    setSubmitting(true);
+    setError("");
+    try {
+      await api.post("/api/announcements", {
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        category: formData.category,
+        priority: formData.priority,
+        target_role: formData.target_role,
+      });
+      setFormData(initialForm);
+      setCategory("All");
+      setShowForm(false);
+      await loadAnnouncements();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Unable to publish announcement."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // Filter announcements
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this announcement?"
+    );
+    if (!confirmed) return;
+
+    try {
+      await api.delete(`/api/announcements/${id}`);
+      await loadAnnouncements();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Unable to delete announcement."));
+    }
+  };
+
   const filteredAnnouncements = announcements.filter(
-    (item) =>
-      category === "All" || item.category === category
+    (item) => category === "All" || item.category === category
   );
 
   const importantCount = announcements.filter(
-    (item) => item.priority === "Important"
+    (item) => item.priority === "Important" || item.priority === "High"
   ).length;
 
   const eventCount = announcements.filter(
@@ -197,6 +177,12 @@ function Announcements() {
         </button>
 
       </div>
+
+      {error && (
+        <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-xl p-4 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -254,9 +240,14 @@ function Announcements() {
       {/* Announcement Cards */}
       <div className="space-y-4">
 
-        {filteredAnnouncements.map((item) => {
-          const Icon =
-            categoryIcons[item.category] || Megaphone;
+        {loading && (
+          <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+            Loading announcements...
+          </div>
+        )}
+
+        {!loading && filteredAnnouncements.map((item) => {
+          const Icon = categoryIcons[item.category] || Megaphone;
 
           return (
             <div
@@ -271,7 +262,7 @@ function Announcements() {
                 <div className={`w-12 h-12 rounded-xl
                                  flex items-center
                                  justify-center shrink-0
-                                 ${categoryStyles[item.category]}`}>
+                                 ${categoryStyles[item.category] || categoryStyles.General}`}>
                   <Icon size={22} />
                 </div>
 
@@ -285,7 +276,7 @@ function Announcements() {
                       {item.title}
                     </h2>
 
-                    {item.priority === "Important" && (
+                    {(item.priority === "Important" || item.priority === "High") && (
                       <span className="bg-[#FCE7EB]
                                        text-[#C54F6C]
                                        px-3 py-1 rounded-full
@@ -294,12 +285,14 @@ function Announcements() {
                       </span>
                     )}
 
+                    <span className="bg-[#F8F7FC] text-[#77738B] px-3 py-1 rounded-full text-xs">
+                      Target: {item.target_role}
+                    </span>
+
                   </div>
 
                   <p className="text-xs text-[#8B879D] mt-2">
-                    {new Date(
-                      `${item.date}T00:00:00`
-                    ).toLocaleDateString("en-IN", {
+                    {new Date(item.created_at).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "long",
                       year: "numeric",
@@ -332,7 +325,7 @@ function Announcements() {
                 <span className={`px-3 py-1.5
                                   rounded-full text-xs
                                   font-medium
-                                  ${categoryStyles[item.category]}`}>
+                                  ${categoryStyles[item.category] || categoryStyles.General}`}>
                   {item.category}
                 </span>
 
@@ -343,7 +336,7 @@ function Announcements() {
         })}
 
         {/* Empty State */}
-        {filteredAnnouncements.length === 0 && (
+        {!loading && filteredAnnouncements.length === 0 && (
           <div className="bg-white border border-[#EEEAF5]
                           rounded-2xl p-12 text-center">
 
@@ -460,8 +453,8 @@ function Announcements() {
                 />
               </div>
 
-              {/* Category and Priority */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* Category, Priority and Target Role */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
                 <div>
                   <label
@@ -516,6 +509,32 @@ function Announcements() {
 
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="target_role"
+                    className="block text-sm font-medium mb-2"
+                  >
+                    Audience
+                  </label>
+
+                  <select
+                    id="target_role"
+                    name="target_role"
+                    value={formData.target_role}
+                    onChange={handleChange}
+                    className="w-full bg-[#F8F7FC]
+                               border border-[#EEEAF5]
+                               rounded-xl px-3 py-3
+                               text-sm outline-none"
+                  >
+                    <option value="all">All Users</option>
+                    <option value="student">Students</option>
+                    <option value="faculty">Faculty</option>
+                    <option value="admin">Admin</option>
+                  </select>
+
+                </div>
+
               </div>
 
               {/* Submit Buttons */}
@@ -533,13 +552,14 @@ function Announcements() {
 
                 <button
                   type="submit"
+                  disabled={submitting}
                   className="px-5 py-3 rounded-xl
                              bg-[#7C5CC4] text-white
                              text-sm font-medium
                              hover:bg-[#6847B2]
-                             cursor-pointer"
+                             cursor-pointer disabled:opacity-60"
                 >
-                  Publish Announcement
+                  {submitting ? "Publishing..." : "Publish Announcement"}
                 </button>
 
               </div>

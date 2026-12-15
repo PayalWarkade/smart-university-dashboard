@@ -1,6 +1,5 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { students } from "../data/students";
 
 const riskStyles = {
   Low: "bg-[#E2F5ED] text-[#168B73]",
@@ -8,7 +7,9 @@ const riskStyles = {
   High: "bg-[#FCE7EB] text-[#C54F6C]",
 };
 
-function RecentStudents() {
+function RecentStudents({ students = [] }) {
+  const recent = students.slice(0, 6);
+
   return (
     <div className="bg-white border border-[#EEEAF5]
                     rounded-2xl p-6">
@@ -55,7 +56,7 @@ function RecentStudents() {
           </thead>
 
           <tbody>
-            {students.map((student) => (
+            {recent.map((student) => (
               <tr
                 key={student.id}
                 className="border-b border-[#EEEAF5]
@@ -71,8 +72,9 @@ function RecentStudents() {
                                     flex items-center justify-center
                                     text-sm font-semibold">
 
-                      {student.name
+                      {student.full_name
                         .split(" ")
+                        .slice(0, 2)
                         .map((word) => word[0])
                         .join("")}
 
@@ -80,11 +82,11 @@ function RecentStudents() {
 
                     <div>
                       <p className="text-sm font-semibold text-[#242238]">
-                        {student.name}
+                        {student.full_name}
                       </p>
 
                       <p className="text-xs text-[#8B879D] mt-1">
-                        {student.id}
+                        {student.enrollment_number}
                       </p>
                     </div>
 
@@ -93,36 +95,47 @@ function RecentStudents() {
 
                 {/* Department */}
                 <td className="p-4 text-sm text-[#77738B]">
-                  {student.department}
+                  {student.department_code}
                 </td>
 
                 {/* Attendance */}
                 <td className="p-4 text-sm font-medium">
                   <span className={
-                    student.attendance < 75
+                    student.attendance_percentage < 75
                       ? "text-[#C54F6C]"
                       : "text-[#168B73]"
                   }>
-                    {student.attendance}%
+                    {student.attendance_percentage}%
                   </span>
                 </td>
 
                 {/* CGPA */}
                 <td className="p-4 text-sm text-[#242238]">
-                  {student.cgpa}
+                  {Number(student.cgpa).toFixed(2)}
                 </td>
 
                 {/* Risk Status */}
                 <td className="p-4">
                   <span className={`px-3 py-1.5 rounded-full
                                     text-xs font-medium
-                                    ${riskStyles[student.risk]}`}>
-                    {student.risk} Risk
+                                    ${riskStyles[student.risk_level] || riskStyles.Low}`}>
+                    {student.risk_level} Risk
                   </span>
                 </td>
 
               </tr>
             ))}
+
+            {recent.length === 0 && (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="p-8 text-center text-sm text-[#8B879D]"
+                >
+                  No student records found.
+                </td>
+              </tr>
+            )}
           </tbody>
 
         </table>

@@ -1,106 +1,123 @@
 import {
   createContext,
+  useCallback,
   useContext,
-  useState,
   useEffect,
+  useState,
 } from "react";
 
-import { supabase } from "../lib/supabase";
+import api, {
+  extractErrorMessage,
+  getStoredToken,
+  setStoredToken,
+} from "../services/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [profileLoading, setProfileLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
   const [profileError, setProfileError] = useState(null);
 
-  // Listen for authentication changes
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (event, currentSession) => {
-        setSession(currentSession);
-        setLoading(false);
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const userId = session?.user?.id;
-
-  // Fetch the logged-in user's profile
-  useEffect(() => {
-    let active = true;
-
-    async function fetchProfile() {
-      setProfileLoading(true);
+  const loadCurrentUser = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token) {
+      setUser(null);
       setProfileError(null);
-      setProfile(null);
-
-      if (!userId) {
-        setProfileLoading(false);
-        return;
-      }
-
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id, full_name, email, role")
-          .eq("id", userId)
-          .single();
-
-        if (error) throw error;
-
-        if (active) {
-          setProfile(data);
-          console.log("User role:", data.role);
-        }
-      } catch (error) {
-        if (active) {
-          console.error("Profile fetch failed:", error.message);
-          setProfileError(error.message);
-        }
-      } finally {
-        if (active) {
-          setProfileLoading(false);
-        }
-      }
+      setLoading(false);
+      return;
     }
 
-    fetchProfile();
+    setProfileError(null);
+    try {
+      const response = await api.get("/api/auth/me");
+      setUser(response.data);
+    } catch (error) {
+      setStoredToken(null);
+      setUser(null);
+      setProfileError(extractErrorMessage(error, "Session expired."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const token = getStoredToken();
+    if (!token) {
+      return undefined;
+    }
+
+    api
+      .get("/api/auth/me")
+      .then((response) => {
+        if (active) setUser(response.data);
+      })
+      .catch((error) => {
+        if (active) {
+          setStoredToken(null);
+          setUser(null);
+          setProfileError(extractErrorMessage(error, "Session expired."));
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, []);
 
-  // Logout function
-  const logout = async () => {
-    const { error } = await supabase.auth.signOut();
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setUser(null);
+      setProfileError(null);
+      setLoading(false);
+    };
 
-    if (error) throw error;
+    window.addEventListener("unismart:unauthorized", handleUnauthorized);
+    return () =>
+      window.removeEventListener("unismart:unauthorized", handleUnauthorized);
+  }, []);
 
-    setProfile(null);
+  const login = async (email, password) => {
+    setProfileError(null);
+    const response = await api.post("/api/auth/login", {
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    const { access_token: accessToken, user: authenticatedUser } =
+      response.data;
+    setStoredToken(accessToken);
+    setUser(authenticatedUser);
+    return authenticatedUser;
   };
 
-  const currentProfile =
-    profile?.id === userId ? profile : null;
+  const logout = async () => {
+    try {
+      if (getStoredToken()) {
+        await api.post("/api/auth/logout");
+      }
+    } catch {
+      // Clear local token even if server session already expired
+    } finally {
+      setStoredToken(null);
+      setUser(null);
+      setProfileError(null);
+    }
+  };
 
   const value = {
-    session,
-    user: session?.user ?? null,
-    profile: currentProfile,
-    role: currentProfile?.role ?? null,
-    loading:
-      loading ||
-      profileLoading ||
-      Boolean(profile && profile.id !== userId),
+    session: user ? { user } : null,
+    user,
+    profile: user,
+    role: user?.role ?? null,
+    loading,
     profileError,
+    login,
     logout,
+    refreshUser: loadCurrentUser,
   };
 
   return (
@@ -114,9 +131,7 @@ export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
-    throw new Error(
-      "useAuth must be used inside AuthProvider"
-    );
+    throw new Error("useAuth must be used inside AuthProvider");
   }
 
   return context;

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import {
   Users,
   CalendarCheck,
@@ -20,122 +22,77 @@ import {
 } from "recharts";
 
 import StatCard from "../components/StatCard";
-import { students } from "../data/students";
+import api, { extractErrorMessage } from "../services/api";
+
+const ACADEMIC_COLORS = {
+  Excellent: "#75BDA5",
+  Average: "#EBC47C",
+  "Needs Improvement": "#E69AAB",
+};
 
 function Analytics() {
-  const totalStudents = students.length;
+  const [analytics, setAnalytics] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Average attendance
-  const averageAttendance = totalStudents
-    ? (
-        students.reduce(
-          (sum, student) => sum + student.attendance,
-          0
-        ) / totalStudents
-      ).toFixed(1)
-    : "0.0";
+  useEffect(() => {
+    let active = true;
+    async function loadAnalytics() {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await api.get("/api/analytics/overview");
+        if (active) setAnalytics(res.data);
+      } catch (err) {
+        if (active) {
+          setError(extractErrorMessage(err, "Failed to load analytics."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAnalytics();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  // Average CGPA
-  const averageCGPA = totalStudents
-    ? (
-        students.reduce(
-          (sum, student) => sum + student.cgpa,
-          0
-        ) / totalStudents
-      ).toFixed(2)
-    : "0.00";
+  if (loading) {
+    return (
+      <div className="bg-white border border-[#EEEAF5] rounded-2xl p-8 text-sm text-[#8B879D]">
+        Loading university analytics...
+      </div>
+    );
+  }
 
-  // High-risk students
-  const highRiskStudents = students.filter(
-    (student) => student.risk === "High"
-  ).length;
+  if (error) {
+    return (
+      <div className="bg-[#FCE7EB] text-[#C54F6C] rounded-2xl p-5 text-sm">
+        {error}
+      </div>
+    );
+  }
+
+  const totalStudents = analytics?.total_students ?? 0;
+  const averageAttendance = analytics?.average_attendance ?? 0;
+  const averageCGPA = Number(analytics?.average_cgpa ?? 0).toFixed(2);
+  const highRiskPercentage = analytics?.high_risk_percentage ?? 0;
+  const departmentData = analytics?.department_metrics ?? [];
+  const riskData = analytics?.risk_distribution ?? [];
+  const academicData = (analytics?.academic_distribution ?? []).map((item) => ({
+    ...item,
+    color: ACADEMIC_COLORS[item.name] || "#A78BFA",
+  }));
 
   const percentage = (count) =>
-    totalStudents
-      ? ((count / totalStudents) * 100).toFixed(1)
-      : "0.0";
+    totalStudents ? ((count / totalStudents) * 100).toFixed(1) : "0.0";
 
-  const highRiskPercentage = percentage(highRiskStudents);
-
-  // Unique departments
-  const departments = [
-    ...new Set(students.map((student) => student.department)),
-  ];
-
-  // Department-wise attendance
-  const departmentData = departments.map((department) => {
-    const records = students.filter(
-      (student) => student.department === department
-    );
-
-    const average =
-      records.reduce(
-        (sum, student) => sum + student.attendance,
-        0
-      ) / records.length;
-
-    return {
-      department,
-      attendance: Number(average.toFixed(1)),
-    };
-  });
-
-  // Risk distribution
-  const riskData = [
-    {
-      name: "Low Risk",
-      value: students.filter(
-        (student) => student.risk === "Low"
-      ).length,
-      color: "#75BDA5",
-    },
-    {
-      name: "Medium Risk",
-      value: students.filter(
-        (student) => student.risk === "Medium"
-      ).length,
-      color: "#EBC47C",
-    },
-    {
-      name: "High Risk",
-      value: highRiskStudents,
-      color: "#E69AAB",
-    },
-  ];
-
-  // Academic distribution
-  const academicData = [
-    {
-      name: "Excellent",
-      value: students.filter(
-        (student) => student.cgpa >= 8
-      ).length,
-      color: "#75BDA5",
-    },
-    {
-      name: "Average",
-      value: students.filter(
-        (student) => student.cgpa >= 6 && student.cgpa < 8
-      ).length,
-      color: "#EBC47C",
-    },
-    {
-      name: "Needs Improvement",
-      value: students.filter(
-        (student) => student.cgpa < 6
-      ).length,
-      color: "#E69AAB",
-    },
-  ];
-
-  // Find best-performing department by attendance
   const bestDepartment = [...departmentData].sort(
     (a, b) => b.attendance - a.attendance
   )[0];
 
-  const shortageStudents = students.filter(
-    (student) => student.attendance < 75
-  ).length;
+  const shortageStudents = analytics?.attendance_shortage_count ?? 0;
+  const excellentCount = academicData[0]?.value ?? 0;
 
   return (
     <div className="space-y-6">
@@ -436,7 +393,7 @@ function Analytics() {
             <GraduationCap size={20} color="#168B73" />
 
             <p className="text-sm text-[#77738B]">
-              {percentage(academicData[0].value)}% of students
+              {percentage(excellentCount)}% of students
               have a CGPA of 8 or above.
             </p>
 
